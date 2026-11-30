@@ -1,0 +1,159 @@
+// The shape of a recipe, the checks every LLM answer must pass, and the Gemini response schema.
+export const UNITS = ['g', 'ml', 'tsp', 'tbsp', 'pcs']
+export const CATEGORIES = ['Rice', 'Curry', 'Breakfast', 'Drinks', 'Dessert', 'Snack', 'Starter', 'Soup', 'Salad', 'Bread', 'Other']
+export const FONT_MOODS = ['elegant', 'playful', 'rustic', 'bold', 'retro', 'handwritten', 'modern', 'festive']
+// colour names the phone app has in its table (kept in sync with the app; the first unused one is picked per person)
+export const SWATCHES = ['Chilli', 'Saffron', 'Turmeric', 'Basil', 'Mint', 'Sage', 'Lagoon', 'Blueberry', 'Plum', 'Beet', 'Peach', 'Clay', 'Olive', 'Teal', 'Fig', 'Rose', 'Cocoa', 'Pistachio', 'Ink', 'Mango', 'Cherry', 'Lilac', 'Pine', 'Sand']
+
+const S = { type: 'STRING' }, N = { type: 'NUMBER' }, B = { type: 'BOOLEAN' }
+export const RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    is_recipe: B,
+    language_code: { ...S, description: 'ISO 639-1 code of the language actually spoken or written in the source, e.g. te, hi, ta, kn, ml, en' },
+    language_name: { ...S, description: 'English name of that language' },
+    title: S,
+    base_servings: { ...N, description: 'how many people the quantities below feed' },
+    servings_estimated: { ...B, description: 'true if the source never said how many it serves' },
+    time_minutes: N,
+    veg: { ...B, description: 'true only if there is no meat, fish or egg' },
+    category: { ...S, enum: CATEGORIES },
+    cuisine: S,
+    tags: { type: 'ARRAY', items: S },
+    source_actions: {
+      type: 'ARRAY',
+      description: 'EVERY separate thing the cook does, in order, before writing steps. Exhaustive: washing, soaking, cutting, each addition, each stir, each wait.',
+      items: { type: 'OBJECT', properties: { t: { ...S, description: 'mm:ss in the video, or empty for text sources' }, action: S }, required: ['t', 'action'] },
+    },
+    ingredients: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          key: { ...S, description: 'short lowercase id, letters digits underscore only, unique' },
+          name: S,
+          unit: { ...S, enum: UNITS },
+          qty: N,
+          estimated: { ...B, description: 'true when the source did not state this amount or ingredient' },
+        },
+        required: ['key', 'name', 'unit', 'qty', 'estimated'],
+      },
+    },
+    steps: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: { title: S, text: S, covers: { type: 'ARRAY', description: '1-based numbers of the source_actions this step explains (1 to 3 of them)', items: { type: 'INTEGER' } } },
+        required: ['title', 'text', 'covers'],
+      },
+    },
+    nutrition_per_serving: {
+      type: 'OBJECT',
+      properties: { kcal: N, protein_g: N, carbs_g: N, fat_g: N, fibre_g: N },
+      required: ['kcal', 'protein_g', 'carbs_g', 'fat_g', 'fibre_g'],
+    },
+    swatch_preferences: { type: 'ARRAY', items: { ...S, enum: SWATCHES } },
+    font_mood: { ...S, enum: FONT_MOODS },
+  },
+  required: ['is_recipe', 'language_code', 'language_name', 'title', 'base_servings', 'servings_estimated', 'time_minutes', 'veg', 'category', 'cuisine', 'tags', 'source_actions', 'ingredients', 'steps', 'nutrition_per_serving', 'swatch_preferences', 'font_mood'],
+}
+// the model writes fields in this order, so it lists every action BEFORE it writes the steps
+RESPONSE_SCHEMA.propertyOrdering = Object.keys(RESPONSE_SCHEMA.properties)
+
+const KEY_RE = /^[a-z][a-z0-9_]{0,39}$/
+const TOKEN_RE = /\{([a-z][a-z0-9_]*)\}/g
+// "add the masala" without naming the spices is exactly what Boss does not want
+const VAGUE_RE = /\b(add|mix in|stir in|sprinkle|toss in|put in)\s+(the\s+|all\s+the\s+|some\s+|your\s+)?(spices|spice mix|masala|masala powder|dry spices|whole spices|seasonings?)\b/i
+
+const VAGUE_NAME_RE = /^(spices|masala|spice mix|mixed spices|seasoning)$|\bwhole\s+(biryani\s+|garam\s+)?(spices|masala)\b/i
+const MAX_STEP_WORDS = 120
+const MAX_ACTIONS_PER_STEP = 3 // advisory only: what matters is that every action is covered and each step stays short
+
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN)
+const str = (v) => (typeof v === 'string' ? v.trim() : '')
+
+/** Check an LLM answer and return a cleaned recipe. `errors` must be empty to accept it; `warnings` are informational. */
+export function validateRecipe(raw) {
+  const errors = [], warnings = []
+  if (!raw || typeof raw !== 'object') return { errors: ['the answer is not an object'], warnings, recipe: null }
+  if (raw.is_recipe === false) return { errors, warnings, recipe: null, notRecipe: true }
+
+  const title = str(raw.title)
+  if (title.length < 2 || title.length > 90) errors.push('title must be 2-90 characters')
+  const base = num(raw.base_servings)
+  if (!(base >= 0.5 && base <= 50)) errors.push('base_servings must be between 0.5 and 50')
+  const time = num(raw.time_minutes)
+  if (!(time >= 1 && time <= 2880)) errors.push('time_minutes must be between 1 and 2880')
+  if (typeof raw.veg !== 'boolean') errors.push('veg must be true or false')
+  const category = CATEGORIES.includes(raw.category) ? raw.category : 'Other'
+
+  const ingredients = []
+  const keys = new Set()
+  if (!Array.isArray(raw.ingredients) || !raw.ingredients.length) errors.push('ingredients must not be empty')
+  else if (raw.ingredients.length > 80) errors.push('too many ingredients (max 80)')
+  else raw.ingredients.forEach((g, i) => {
+    const key = str(g?.key), name = str(g?.name), qty = num(g?.qty)
+    if (!KEY_RE.test(key)) errors.push(`ingredient ${i + 1}: key "${key}" must be lowercase letters, digits or underscore`)
+    else if (keys.has(key)) errors.push(`ingredient key "${key}" is used twice`)
+    else keys.add(key)
+    if (!name || name.length > 80) errors.push(`ingredient ${i + 1}: name is missing or too long`)
+    if (VAGUE_NAME_RE.test(name.replace(/\(.*?\)/g, '').trim())) errors.push(`ingredient "${name}" is vague: list each spice in it as its own ingredient (bay leaf, cinnamon, cardamom, cloves...) with its own amount`)
+    if (!UNITS.includes(g?.unit)) errors.push(`ingredient "${name}": unit must be one of ${UNITS.join(', ')}`)
+    if (!(qty > 0 && qty <= 100000)) errors.push(`ingredient "${name}": qty must be a positive number`)
+    ingredients.push({ key, name, unit: g?.unit, qty: Math.round(qty * 100) / 100, estimated: g?.estimated === true })
+  })
+
+  const pcsKeys = new Set(ingredients.filter((g) => g.unit === 'pcs').map((g) => g.key))
+  const actions = Array.isArray(raw.source_actions) ? raw.source_actions : []
+  if (!actions.length) errors.push('source_actions must list every action the cook performs')
+  const covered = new Set()
+  const steps = []
+  const used = new Set()
+  if (!Array.isArray(raw.steps) || !raw.steps.length) errors.push('steps must not be empty')
+  else if (raw.steps.length > 80) errors.push('too many steps (max 80)')
+  else raw.steps.forEach((st, i) => {
+    const t = str(st?.title), text = str(st?.text)
+    if (!t || t.length > 120) errors.push(`step ${i + 1}: title is missing or too long`)
+    if (text.length < 20) errors.push(`step ${i + 1}: explanation is too short, explain it fully`)
+    const words = text.split(/\s+/).length
+    if (words > MAX_STEP_WORDS) errors.push(`step ${i + 1} is ${words} words: split it into smaller steps, one stage each`)
+    const cov = Array.isArray(st?.covers) ? st.covers.filter((n) => Number.isInteger(n)) : []
+    if (!cov.length) errors.push(`step ${i + 1}: covers must list which source_actions it explains`)
+    if (cov.length > MAX_ACTIONS_PER_STEP) warnings.push(`step ${i + 1} covers ${cov.length} actions`)
+    for (const n of cov) { if (n < 1 || n > actions.length) errors.push(`step ${i + 1}: covers ${n}, which is not a source action number`); else covered.add(n) }
+    const tokens = [...text.matchAll(TOKEN_RE)].map((m) => m[1])
+    for (const k of tokens) { if (!keys.has(k)) errors.push(`step ${i + 1}: {${k}} is not an ingredient key`); used.add(k) }
+    if (VAGUE_RE.test(text) && tokens.length < 2) errors.push(`step ${i + 1}: do not say "masala" or "spices" alone, name each spice with its {key}`)
+    // counted items read "3 onions", not "3 of onions": drop the "of" after a pcs token
+    steps.push({ title: t, text: text.replace(/\{([a-z][a-z0-9_]*)\}\s+of\s+/g, (m, k) => (pcsKeys.has(k) ? `{${k}} ` : m)) })
+  })
+  for (const k of keys) if (!used.has(k)) warnings.push(`ingredient "${k}" is never used in a step`)
+  const missed = actions.map((_, i) => i + 1).filter((n) => !covered.has(n))
+  if (actions.length && missed.length) errors.push(`these source actions are not in any step: ${missed.slice(0, 20).join(', ')}${missed.length > 20 ? '...' : ''}. Every action must appear in a step`)
+
+  const n = raw.nutrition_per_serving || {}
+  const nut = { kcal: num(n.kcal), protein_g: num(n.protein_g), carbs_g: num(n.carbs_g), fat_g: num(n.fat_g), fibre_g: num(n.fibre_g) }
+  if (!(nut.kcal >= 20 && nut.kcal <= 2500)) errors.push('nutrition kcal per serving looks wrong (20-2500)')
+  for (const k of ['protein_g', 'carbs_g', 'fat_g', 'fibre_g']) if (!(nut[k] >= 0 && nut[k] <= 400)) errors.push(`nutrition ${k} looks wrong`)
+
+  const tags = Array.isArray(raw.tags) ? [...new Set(raw.tags.map((x) => str(x).toLowerCase()).filter(Boolean))].slice(0, 8) : []
+  const swatch_preferences = Array.isArray(raw.swatch_preferences) ? raw.swatch_preferences.filter((x) => SWATCHES.includes(x)).slice(0, 3) : []
+
+  if (errors.length) return { errors, warnings, recipe: null }
+  return {
+    errors, warnings,
+    recipe: {
+      title, language_code: str(raw.language_code).toLowerCase(), language_name: str(raw.language_name),
+      base_servings: base, servings_estimated: raw.servings_estimated === true, time_minutes: Math.round(time), veg: raw.veg, category,
+      cuisine: str(raw.cuisine), tags, ingredients, steps, action_count: actions.length,
+      nutrition_per_serving: nut, nutrition_estimated: true,
+      swatch_preferences, font_mood: FONT_MOODS.includes(raw.font_mood) ? raw.font_mood : 'elegant',
+    },
+  }
+}
+
+/** Per-person colour: first preference that this phone has not used yet, else the first unused swatch, else null (the app generates one). */
+export function pickSwatch(recipe, used = []) {
+  const taken = new Set(used)
+  return recipe.swatch_preferences.find((s) => !taken.has(s)) || SWATCHES.find((s) => !taken.has(s)) || null
+}

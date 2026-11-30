@@ -1,0 +1,228 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { HttpError } from '../src/errors.js'
+import { GeminiProvider } from '../src/llm.js'
+import { FakeProvider, H, YT, goodRaw, makeApp } from './helpers.js'
+
+const post = (app, url, payload, headers = H()) => app.inject({ method: 'POST', url, payload, headers })
+
+test('health reports whether the reader is switched on', async () => {
+  const t = await makeApp()
+  assert.deepEqual((await t.app.inject({ url: '/v1/health' })).json(), { ok: true, reader: 'ready' })
+  await t.close()
+})
+
+test('YouTube link returns a recipe in a supported language with a colour for this phone', async () => {
+  const t = await makeApp()
+  const r = await post(t.app, '/v1/recipe/link', { url: YT, used: ['Turmeric'] })
+  assert.equal(r.statusCode, 200)
+  const b = r.json()
+  assert.equal(b.recipe.language_name, 'Telugu')
+  assert.equal(b.recipe.swatch, 'Chilli')
+  assert.equal(b.cached, false)
+  assert.equal(b.remaining, 4)
+  assert.equal(b.source, 'youtube')
+  await t.close()
+})
+
+test('the YouTube URL is passed to Gemini as a file_data part', async () => {
+  const p = new FakeProvider(goodRaw())
+  const t = await makeApp({ provider: p })
+  await post(t.app, '/v1/recipe/link', { url: YT })
+  assert.equal(p.calls[0].parts[0].file_data.file_uri, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+  assert.match(p.calls[0].system, /NEVER SUMMARISE/)
+  assert.match(p.calls[0].system, /Telugu \(te\)/)
+  await t.close()
+})
+
+test('the second person asking for the same video is served from the cache for free', async () => {
+  const p = new FakeProvider(goodRaw())
+  const t = await makeApp({ provider: p })
+  await post(t.app, '/v1/recipe/link', { url: YT }, H('device-one-1111'))
+  const r = await post(t.app, '/v1/recipe/link', { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&feature=share' }, H('device-two-2222'))
+  assert.equal(r.json().cached, true)
+  assert.equal(r.json().remaining, 5) // nothing was charged
+  assert.equal(p.calls.length, 1)
+  await t.close()
+})
+
+test('each person gets their own colour even from the same cached recipe', async () => {
+  const t = await makeApp()
+  const a = (await post(t.app, '/v1/recipe/link', { url: YT }, H('device-one-1111'))).json()
+  const b = (await post(t.app, '/v1/recipe/link', { url: YT, used: [a.recipe.swatch] }, H('device-two-2222'))).json()
+  assert.notEqual(a.recipe.swatch, b.recipe.swatch)
+  await t.close()
+})
+
+test('unsupported language is refused with "Language not detected" and names what was heard', async () => {
+  const t = await makeApp({ provider: new FakeProvider(goodRaw({ language_code: 'fr', language_name: 'French' })) })
+  const r = await post(t.app, '/v1/recipe/link', { url: YT })
+  assert.equal(r.statusCode, 422)
+  assert.equal(r.json().error.code, 'language_not_supported')
+  assert.equal(r.json().error.detected, 'French')
+  assert.deepEqual(r.json().error.supported, ['English', 'Telugu', 'Hindi', 'Tamil', 'Kannada', 'Malayalam'])
+  await t.close()
+})
+
+test('all six supported languages are accepted', async () => {
+  for (const [code, name] of [['en', 'English'], ['te', 'Telugu'], ['hi', 'Hindi'], ['ta', 'Tamil'], ['kn', 'Kannada'], ['ml', 'Malayalam']]) {
+    const t = await makeApp({ provider: new FakeProvider(goodRaw({ language_code: code, language_name: name })) })
+    const r = await post(t.app, '/v1/recipe/link', { url: YT })
+    assert.equal(r.statusCode, 200, name)
+    assert.equal(r.json().recipe.language_code, code)
+    await t.close()
+  }
+})
+
+test('a vague answer is sent back once and the corrected one is used', async () => {
+  const vague = goodRaw(); vague.steps[2].text = 'Add the masala and cook for 30 seconds until the raw smell goes away completely.'
+  const p = new FakeProvider(vague, goodRaw())
+  const t = await makeApp({ provider: p })
+  const r = await post(t.app, '/v1/recipe/link', { url: YT })
+  assert.equal(r.statusCode, 200)
+  assert.equal(p.calls.length, 2)
+  assert.match(p.calls[1].history[1].parts[0].text, /do not say "masala"/)
+  await t.close()
+})
+
+test('three bad answers in a row are refused, and the failure is not cached', async () => {
+  const vague = goodRaw(); vague.steps = []
+  const p = new FakeProvider(vague)
+  const t = await makeApp({ provider: p })
+  const r = await post(t.app, '/v1/recipe/link', { url: YT })
+  assert.equal(r.statusCode, 502)
+  assert.equal(r.json().error.code, 'bad_recipe')
+  assert.equal(t.store.getCache('x', 1), null)
+  await t.close()
+})
+
+test('not a recipe', async () => {
+  const t = await makeApp({ provider: new FakeProvider({ is_recipe: false }) })
+  const r = await post(t.app, '/v1/recipe/link', { url: YT })
+  assert.equal(r.statusCode, 422)
+  assert.equal(r.json().error.code, 'not_a_recipe')
+  await t.close()
+})
+
+test('Instagram needs the caption, then works from it', async () => {
+  const t = await makeApp()
+  const none = await post(t.app, '/v1/recipe/link', { url: 'https://www.instagram.com/reel/ABC123/' })
+  assert.equal(none.statusCode, 422)
+  assert.equal(none.json().error.code, 'needs_caption')
+  assert.equal(t.store.remaining('device-aaaa1111', 5), 5)
+  const ok = await post(t.app, '/v1/recipe/link', { url: 'https://www.instagram.com/reel/ABC123/', caption: '3 eggs, 1 onion, turmeric, chilli. Boil eggs, fry onion, add spices, simmer.' })
+  assert.equal(ok.statusCode, 200)
+  assert.equal(ok.json().source, 'instagram')
+  await t.close()
+})
+
+test('a normal recipe page is read, with JSON-LD passed through', async () => {
+  const p = new FakeProvider(goodRaw({ language_code: 'en', language_name: 'English' }))
+  const fetchPage = async () => ({ title: 'Egg curry', text: 'x'.repeat(300), jsonld: { '@type': 'Recipe', name: 'Egg curry' } })
+  const t = await makeApp({ provider: p, fetchPage })
+  const r = await post(t.app, '/v1/recipe/link', { url: 'https://example.com/egg-curry' })
+  assert.equal(r.statusCode, 200)
+  assert.match(p.calls[0].parts[0].text, /Structured recipe data/)
+  await t.close()
+})
+
+test('a pasted private address never reaches the network', async () => {
+  const t = await makeApp({ fetchPage: undefined })
+  const r = await post(t.app, '/v1/recipe/link', { url: 'http://169.254.169.254/latest/meta-data/' })
+  assert.equal(r.statusCode, 400)
+  assert.equal(r.json().error.code, 'bad_url')
+  await t.close()
+})
+
+test('daily limit stops fresh recipes but cached ones still open', async () => {
+  const p = new FakeProvider(goodRaw())
+  const t = await makeApp({ provider: p, cfg: { deviceDailyLimit: 2 } })
+  const ids = ['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc']
+  assert.equal((await post(t.app, '/v1/recipe/link', { url: `https://youtu.be/${ids[0]}` })).statusCode, 200)
+  assert.equal((await post(t.app, '/v1/recipe/link', { url: `https://youtu.be/${ids[1]}` })).statusCode, 200)
+  const over = await post(t.app, '/v1/recipe/link', { url: `https://youtu.be/${ids[2]}` })
+  assert.equal(over.statusCode, 429)
+  assert.equal(over.json().error.code, 'daily_limit')
+  assert.equal((await post(t.app, '/v1/recipe/link', { url: `https://youtu.be/${ids[0]}` })).json().cached, true)
+  assert.equal((await t.app.inject({ url: '/v1/quota', headers: H() })).json().remaining, 0)
+  await t.close()
+})
+
+test('our own failures give the slot back', async () => {
+  const t = await makeApp({ provider: new FakeProvider(new HttpError(504, 'timeout', 'slow')) })
+  const r = await post(t.app, '/v1/recipe/link', { url: YT })
+  assert.equal(r.statusCode, 504)
+  assert.equal(t.store.remaining('device-aaaa1111', 5), 5)
+  await t.close()
+})
+
+test('notes: English only, long enough, scaled to "makes", never cached', async () => {
+  const p = new FakeProvider(goodRaw({ language_code: 'en', language_name: 'English' }))
+  const t = await makeApp({ provider: p })
+  const ok = await post(t.app, '/v1/recipe/note', { text: '4 eggs, 1 onion, turmeric and chilli. Boil eggs, fry onion, add spices, simmer 10 min.', makes: 3 })
+  assert.equal(ok.statusCode, 200)
+  assert.match(p.calls[0].parts[0].text, /feeds 3 people/)
+  const tel = await post(t.app, '/v1/recipe/note', { text: 'ఉల్లిపాయ వేయించండి చికెన్ వేసి ఇరవై నిమిషాలు ఉడికించండి' })
+  assert.equal(tel.json().error.code, 'note_not_english')
+  const short = await post(t.app, '/v1/recipe/note', { text: 'eggs' })
+  assert.equal(short.json().error.code, 'note_too_short')
+  assert.equal(p.calls.length, 1)
+  await t.close()
+})
+
+test('a device id is required and bodies are checked', async () => {
+  const t = await makeApp()
+  assert.equal((await t.app.inject({ method: 'POST', url: '/v1/recipe/link', payload: { url: YT } })).json().error.code, 'bad_device')
+  assert.equal((await post(t.app, '/v1/recipe/link', { nope: 1 })).json().error.code, 'bad_request')
+  assert.equal((await post(t.app, '/v1/recipe/link', { url: 'x'.repeat(3000) })).statusCode, 400)
+  await t.close()
+})
+
+test('without a Gemini key the API says so instead of crashing', async () => {
+  const provider = new GeminiProvider({ key: '', model: 'm' })
+  const t = await makeApp({ provider })
+  assert.equal((await t.app.inject({ url: '/v1/health' })).json().reader, 'not_configured')
+  const r = await post(t.app, '/v1/recipe/link', { url: YT })
+  assert.equal(r.statusCode, 503)
+  assert.equal(t.store.remaining('device-aaaa1111', 5), 5)
+  await t.close()
+})
+
+test('Gemini REST call: key in a header only, schema attached, errors never leak', async () => {
+  let seen
+  const fetchImpl = async (url, init) => { seen = { url, init }; return { status: 200, ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(goodRaw()) }] } }] }) } }
+  const g = new GeminiProvider({ key: 'SECRET-KEY', model: 'gemini-test', fetchImpl })
+  const out = await g.generate({ system: 's', parts: [{ text: 'hi' }] })
+  assert.equal(out.title, 'Egg Curry')
+  assert.match(seen.url, /models\/gemini-test:generateContent$/)
+  assert.doesNotMatch(seen.url, /SECRET-KEY/)
+  assert.equal(seen.init.headers['x-goog-api-key'], 'SECRET-KEY')
+  const body = JSON.parse(seen.init.body)
+  assert.equal(body.generationConfig.responseMimeType, 'application/json')
+  assert.equal(body.generationConfig.responseSchema.type, 'OBJECT')
+
+  const mk = (status, extra = {}) => new GeminiProvider({ key: 'K', model: 'm', fetchImpl: async () => ({ status, ok: status < 300, text: async () => 'SECRET-KEY leaked?', json: async () => extra }) })
+  await assert.rejects(mk(429).generate({ system: 's', parts: [] }), { code: 'busy' })
+  await assert.rejects(mk(500).generate({ system: 's', parts: [] }), (e) => e.code === 'llm_error' && !/SECRET/.test(e.message))
+  await assert.rejects(mk(200, { promptFeedback: { blockReason: 'SAFETY' } }).generate({ system: 's', parts: [] }), { code: 'blocked' })
+  await assert.rejects(mk(200, { candidates: [] }).generate({ system: 's', parts: [] }), { code: 'llm_empty' })
+  await assert.rejects(mk(200, { candidates: [{ content: { parts: [{ text: 'not json' }] } }] }).generate({ system: 's', parts: [] }), { code: 'llm_bad_output' })
+})
+
+test('when the first model is overloaded the next one answers', async () => {
+  const seen = []
+  const fetchImpl = async (url) => {
+    seen.push(url.match(/models\/([^:]+):/)[1])
+    if (seen.length <= 2) return { status: 503, ok: false, text: async () => 'overloaded', json: async () => ({}) }
+    return { status: 200, ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(goodRaw()) }] } }] }) }
+  }
+  const g = new GeminiProvider({ key: 'K', models: ['model-a', 'model-b'], fetchImpl, retryDelayMs: 0 })
+  assert.equal((await g.generate({ system: 's', parts: [] })).title, 'Egg Curry')
+  assert.deepEqual(seen, ['model-a', 'model-a', 'model-b']) // one retry on the same model, then the next model
+  // a blocked answer is final: no point asking another model the same thing
+  const blocked = new GeminiProvider({ key: 'K', models: ['a', 'b'], fetchImpl: async () => ({ status: 200, ok: true, json: async () => ({ promptFeedback: { blockReason: 'SAFETY' } }) }) })
+  await assert.rejects(blocked.generate({ system: 's', parts: [] }), { code: 'blocked' })
+  // every model failing gives the last honest error
+  const allBusy = new GeminiProvider({ key: 'K', models: ['a', 'b'], retryDelayMs: 0, fetchImpl: async () => ({ status: 429, ok: false, text: async () => '', json: async () => ({}) }) })
+  await assert.rejects(allBusy.generate({ system: 's', parts: [] }), { code: 'busy' })
+})

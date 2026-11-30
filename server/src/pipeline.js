@@ -1,0 +1,95 @@
+import { createHash } from 'node:crypto'
+import { HttpError } from './errors.js'
+import { isEnglishNote, supportedCode, SUPPORTED } from './languages.js'
+import { linkInstruction, noteInstruction, repairInstruction, systemPrompt } from './prompt.js'
+import { pickSwatch, validateRecipe } from './recipe.js'
+import { classifyUrl } from './urls.js'
+import { fetchPage as realFetchPage } from './web.js'
+
+const sha = (s) => createHash('sha256').update(s).digest('hex')
+
+export function createPipeline({ store, provider, config, fetchPage = realFetchPage }) {
+  const system = systemPrompt()
+
+  /** Ask the LLM; if the answer breaks a rule, show it the problems once and ask again. */
+  async function extract(parts) {
+    let raw = await provider.generate({ system, parts })
+    let v = validateRecipe(raw)
+    // up to two repair rounds: the model sees exactly what broke and fixes it
+    for (let round = 0; round < 2 && v.errors.length && !v.notRecipe; round++) {
+      const history = [{ role: 'model', parts: [{ text: JSON.stringify(raw) }] }, { role: 'user', parts: [{ text: repairInstruction(v.errors) }] }]
+      raw = await provider.generate({ system, parts, history })
+      v = validateRecipe(raw)
+    }
+    if (v.notRecipe) throw new HttpError(422, 'not_a_recipe', 'I could not find a recipe in that.')
+    if (v.errors.length) {
+      console.error('recipe rejected after repair:', v.errors.slice(0, 5))
+      throw new HttpError(502, 'bad_recipe', 'I could not get a complete recipe from that. Try another link.')
+    }
+    return v.recipe
+  }
+
+  function checkLanguage(recipe) {
+    const code = supportedCode(recipe.language_code) || supportedCode(recipe.language_name)
+    if (!code) {
+      throw new HttpError(422, 'language_not_supported', 'Language not detected.', { detected: recipe.language_name || 'unknown', supported: Object.values(SUPPORTED) })
+    }
+    return { ...recipe, language_code: code, language_name: SUPPORTED[code] }
+  }
+
+  const present = (recipe, used, extra) => ({ recipe: { ...recipe, swatch: pickSwatch(recipe, used) }, ...extra })
+
+  async function sourceParts({ info, caption }) {
+    if (info.type === 'youtube') return { parts: [{ file_data: { file_uri: info.canonical } }, { text: linkInstruction('youtube') }], cacheKey: sha(info.canonical) }
+    if (info.type === 'instagram') {
+      if (!caption || caption.trim().length < 20) {
+        throw new HttpError(422, 'needs_caption', 'Instagram does not let apps read reels. Share the reel to Yum Yum, or paste its caption with the link.')
+      }
+      return { parts: [{ text: `${linkInstruction('instagram')}\n\nCaption:\n${caption.slice(0, 6000)}` }], cacheKey: sha('ig:' + caption.trim()) }
+    }
+    const page = await fetchPage(info.canonical)
+    const structured = page.jsonld ? `\n\nStructured recipe data (schema.org):\n${JSON.stringify(page.jsonld).slice(0, 20000)}` : ''
+    if (!page.jsonld && page.text.length < 200) throw new HttpError(422, 'not_a_recipe', 'I could not find a recipe on that page.')
+    return { parts: [{ text: `${linkInstruction('web')}\n\nPage title: ${page.title}${structured}\n\nPage text:\n${page.text.slice(0, 14000)}` }], cacheKey: sha(info.canonical) }
+  }
+
+  /** Shared by link and note: quota, LLM, language, cache. Returns the recipe and whether it came from the cache. */
+  async function run({ device, parts, cacheKey, forceEnglish }) {
+    const cached = cacheKey && store.getCache(cacheKey, config.cacheDays)
+    if (cached) return { recipe: cached, cached: true }
+    const slot = store.reserve(device, config.deviceDailyLimit, config.globalDailyLimit)
+    if (!slot.ok) {
+      throw new HttpError(429, slot.reason === 'global' ? 'busy_today' : 'daily_limit',
+        slot.reason === 'global' ? 'Yum Yum has read a lot of recipes today. Please try again tomorrow.' : 'You have used today’s recipes. Cached recipes still open, and new ones are back tomorrow.',
+        { remaining: slot.remaining })
+    }
+    try {
+      let recipe = await extract(parts)
+      recipe = forceEnglish ? { ...recipe, language_code: 'en', language_name: 'English' } : checkLanguage(recipe)
+      if (cacheKey) store.putCache(cacheKey, recipe)
+      return { recipe, cached: false }
+    } catch (e) {
+      // nothing useful came back and nobody was charged by the LLM for a bad answer: give the slot back for our own errors only
+      if (e instanceof HttpError && ['not_configured', 'timeout', 'llm_unreachable', 'busy', 'llm_error', 'llm_empty', 'llm_bad_output'].includes(e.code)) store.refund(device)
+      throw e
+    }
+  }
+
+  return {
+    async fromLink({ url, caption, device, used = [] }) {
+      const info = classifyUrl(url)
+      const { parts, cacheKey } = await sourceParts({ info, caption })
+      const out = await run({ device, parts, cacheKey })
+      return present(out.recipe, used, { cached: out.cached, source: info.type, remaining: store.remaining(device, config.deviceDailyLimit) })
+    },
+    async fromNote({ text, makes, device, used = [] }) {
+      const t = String(text || '').trim()
+      if (t.length < 20) throw new HttpError(400, 'note_too_short', 'Write a bit more so I can build a recipe from it.')
+      if (t.length > config.maxNoteChars) throw new HttpError(400, 'note_too_long', 'That note is too long.')
+      if (!isEnglishNote(t)) throw new HttpError(422, 'note_not_english', 'Please write the note in English.')
+      const parts = [{ text: `${noteInstruction(makes)}\n\nNote:\n${t}` }]
+      const out = await run({ device, parts, cacheKey: null, forceEnglish: true })
+      return present(out.recipe, used, { cached: false, source: 'note', remaining: store.remaining(device, config.deviceDailyLimit) })
+    },
+  }
+}

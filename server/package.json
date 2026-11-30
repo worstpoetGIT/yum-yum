@@ -1,0 +1,16 @@
+{
+  "name": "yum-yum-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "recipe reader for the Yum Yum phone app: link or note in, elaborate scaled-ready recipe out",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test --test-concurrency=1 \"tests/*.test.js\""
+  },
+  "engines": { "node": ">=22.5" },
+  "dependencies": {
+    "@fastify/rate-limit": "^11.3.0",
+    "fastify": "^5.12.8"
+  }
+}
