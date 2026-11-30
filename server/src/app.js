@@ -1,44 +1,73 @@
 import Fastify from 'fastify'
 import rateLimit from '@fastify/rate-limit'
+import { createAuth } from './auth.js'
 import { HttpError } from './errors.js'
+import { createHouseholds } from './households.js'
 import { createPipeline } from './pipeline.js'
+import { createSync } from './sync.js'
 
-const DEVICE_RE = /^[A-Za-z0-9_-]{8,64}$/
-
-export async function buildApp({ config, store, provider, fetchPage, logger = false }) {
-  const app = Fastify({ logger, bodyLimit: 64 * 1024, trustProxy: config.trustProxy })
-  await app.register(rateLimit, { max: 40, timeWindow: '1 minute' })
+export async function buildApp({ config, store, provider, fetchPage, mailer = null, logger = false }) {
+  const app = Fastify({ logger, bodyLimit: 2 * 1024 * 1024, trustProxy: config.trustProxy })
+  await app.register(rateLimit, { max: 120, timeWindow: '1 minute' })
+  const auth = createAuth({ store, mailer, config })
+  const households = createHouseholds({ store })
+  const sync = createSync({ store, households })
   const pipeline = createPipeline({ store, provider, config, fetchPage })
 
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof HttpError) return reply.status(err.status).send({ error: { code: err.code, message: err.message, ...err.extra } })
     if (err.validation) return reply.status(400).send({ error: { code: 'bad_request', message: 'That request was not understood.' } })
     if (err.statusCode === 429) return reply.status(429).send({ error: { code: 'slow_down', message: 'Too many requests. Wait a moment.' } })
+    if (err.statusCode === 413) return reply.status(413).send({ error: { code: 'too_big', message: 'That is too much data at once.' } })
     req.log.error(err)
     return reply.status(500).send({ error: { code: 'server_error', message: 'Something went wrong on our side.' } })
   })
 
-  const device = (req) => {
-    const d = req.headers['x-device-id']
-    if (typeof d !== 'string' || !DEVICE_RE.test(d)) throw new HttpError(400, 'bad_device', 'Missing device id.')
-    return d
-  }
+  // every route except health and sign-in needs a signed-in user
+  const user = (req) => auth.authenticate(req.headers.authorization)
+  const body = (props, required = []) => ({ body: { type: 'object', additionalProperties: false, required, properties: props } })
+  // per-IP limits on the sensitive routes. Guessing is also capped per code (5) and per email (3 codes / 15 min) in auth.js,
+  // so these only need to stop floods, not normal families signing in from one home Wi-Fi.
+  const strict = { config: { rateLimit: { max: 8, timeWindow: '1 minute' } } }
+  const verifyLimit = { config: { rateLimit: { max: 15, timeWindow: '1 minute' } } }
+  const joinLimit = { config: { rateLimit: { max: 15, timeWindow: '1 minute' } } }
   const used = { type: 'array', maxItems: 60, items: { type: 'string', maxLength: 30 } }
 
-  app.get('/v1/health', async () => ({ ok: true, reader: provider.configured ? 'ready' : 'not_configured' }))
+  app.get('/v1/health', async () => ({ ok: true, reader: provider.configured ? 'ready' : 'not_configured', mail: mailer ? 'ready' : 'not_configured' }))
 
-  app.get('/v1/quota', async (req) => {
-    const d = device(req)
-    return { limit: config.deviceDailyLimit, remaining: store.remaining(d, config.deviceDailyLimit) }
+  // ---- sign-in
+  app.post('/v1/auth/request', { ...strict, schema: body({ email: { type: 'string', maxLength: 254 } }, ['email']) },
+    async (req) => auth.requestCode({ email: req.body.email, ip: req.ip }))
+  app.post('/v1/auth/verify', { ...verifyLimit, schema: body({ email: { type: 'string', maxLength: 254 }, code: { type: 'string', maxLength: 12 }, device: { type: 'string', maxLength: 80 } }, ['email', 'code']) },
+    async (req) => auth.verifyCode(req.body))
+  app.post('/v1/auth/logout', async (req) => { auth.logout(user(req)); return { ok: true } })
+  app.get('/v1/me', async (req) => {
+    const u = user(req)
+    return { user: { id: u.id, email: u.email }, households: households.list(u.id), quota: { limit: config.deviceDailyLimit, remaining: store.remaining(u.id, config.deviceDailyLimit) } }
   })
+  app.delete('/v1/account', { schema: body({ confirm: { type: 'string', maxLength: 254 } }, ['confirm']) }, async (req) => auth.deleteAccount(user(req), req.body.confirm))
 
-  app.post('/v1/recipe/link', {
-    schema: { body: { type: 'object', required: ['url'], additionalProperties: false, properties: { url: { type: 'string', maxLength: 2000 }, caption: { type: 'string', maxLength: 6000 }, used } } },
-  }, async (req) => pipeline.fromLink({ url: req.body.url, caption: req.body.caption, device: device(req), used: req.body.used }))
+  // ---- recipes
+  app.get('/v1/quota', async (req) => ({ limit: config.deviceDailyLimit, remaining: store.remaining(user(req).id, config.deviceDailyLimit) }))
+  app.post('/v1/recipe/link', { schema: body({ url: { type: 'string', maxLength: 2000 }, caption: { type: 'string', maxLength: 6000 }, used }, ['url']) },
+    async (req) => pipeline.fromLink({ url: req.body.url, caption: req.body.caption, device: user(req).id, used: req.body.used }))
+  app.post('/v1/recipe/note', { schema: body({ text: { type: 'string', maxLength: 8000 }, makes: { type: 'number', minimum: 0.5, maximum: 50 }, used }, ['text']) },
+    async (req) => pipeline.fromNote({ text: req.body.text, makes: req.body.makes, device: user(req).id, used: req.body.used }))
 
-  app.post('/v1/recipe/note', {
-    schema: { body: { type: 'object', required: ['text'], additionalProperties: false, properties: { text: { type: 'string', maxLength: 8000 }, makes: { type: 'number', minimum: 0.5, maximum: 50 }, used } } },
-  }, async (req) => pipeline.fromNote({ text: req.body.text, makes: req.body.makes, device: device(req), used: req.body.used }))
+  // ---- families
+  const hid = { params: { type: 'object', properties: { id: { type: 'string', maxLength: 64 } } } }
+  app.get('/v1/households', async (req) => ({ households: households.list(user(req).id) }))
+  app.post('/v1/households', { schema: body({ name: { type: 'string', maxLength: 60 } }, ['name']) }, async (req) => households.create(user(req).id, req.body.name))
+  app.patch('/v1/households/:id', { schema: { ...hid, ...body({ name: { type: 'string', maxLength: 60 } }, ['name']) } }, async (req) => households.rename(user(req).id, req.params.id, req.body.name))
+  app.post('/v1/households/:id/invite', { schema: hid }, async (req) => households.invite(user(req).id, req.params.id))
+  app.post('/v1/households/join', { ...joinLimit, schema: body({ code: { type: 'string', maxLength: 20 } }, ['code']) }, async (req) => households.join(user(req).id, req.body.code))
+  app.post('/v1/households/:id/leave', { schema: hid }, async (req) => households.leave(user(req).id, req.params.id))
+  app.delete('/v1/households/:id/members/:member', async (req) => households.remove(user(req).id, req.params.id, req.params.member))
+
+  // ---- sync
+  app.post('/v1/sync/push', { schema: body({ changes: { type: 'array', maxItems: 500 } }, ['changes']) }, async (req) => sync.push(user(req), req.body.changes))
+  app.post('/v1/sync/pull', { schema: body({ cursors: { type: 'object', maxProperties: 10, additionalProperties: { type: 'integer', minimum: 0 } } }) },
+    async (req) => sync.pull(user(req), req.body?.cursors || {}))
 
   return app
 }

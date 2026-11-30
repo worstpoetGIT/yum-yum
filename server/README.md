@@ -18,17 +18,31 @@ number of stomachs (decimals included). Open-source, built for the Yum Yum phone
 - "masala"/"spices" alone is rejected: each spice must be its own ingredient with a `{key}` in the step;
 - an answer that breaks a rule is sent back to the model once with the list of problems; a second failure is refused (`bad_recipe`), never cached.
 
-## API (header `x-device-id: <8-64 chars>` on everything)
-- `GET /v1/health`
-- `GET /v1/quota` -> `{limit, remaining}`
-- `POST /v1/recipe/link` `{url, caption?, used?: [swatch names]}`
-- `POST /v1/recipe/note` `{text, makes?, used?}`
+## API
+Everything except `/v1/health` and the two sign-in routes needs `Authorization: Bearer <token>`.
 
-Success: `{recipe, cached, source, remaining}`; `recipe.swatch` is the first colour from the model's preferences that this phone has not used.
-Errors: `{error: {code, message, ...}}` with codes `bad_url, bad_device, bad_request, needs_caption, not_a_recipe, language_not_supported, note_not_english, note_too_short, note_too_long, daily_limit, busy_today, busy, timeout, bad_recipe, llm_error, not_configured, slow_down`.
+**Sign-in (open sign-up, 6-digit email code)**
+- `POST /v1/auth/request {email}` -> always `{ok:true}` (never reveals whether an account exists)
+- `POST /v1/auth/verify {email, code, device?}` -> `{token, user, created}`; sessions last 180 days and slide with use
+- `POST /v1/auth/logout`, `GET /v1/me` (user, families, quota), `DELETE /v1/account {confirm: email}`
+
+**Recipes**
+- `POST /v1/recipe/link {url, caption?, used?}`, `POST /v1/recipe/note {text, makes?, used?}`, `GET /v1/quota`
+
+**Families** (share recipes, collections and one shopping list)
+- `GET/POST /v1/households`, `PATCH /v1/households/:id {name}` (owner), `POST /v1/households/:id/invite` -> 8-letter code (7 days, 5 uses)
+- `POST /v1/households/join {code}`, `POST /v1/households/:id/leave`, `DELETE /v1/households/:id/members/:userId` (owner)
+
+**Sync** (offline-first; the phone keeps its own copy)
+- `POST /v1/sync/push {changes: [{id, scope, kind, data, updated_at, deleted?}]}` -> `{applied, skipped}`; newest `updated_at` wins
+- `POST /v1/sync/pull {cursors: {scope: seq}}` -> `{changes, cursors, more, gone}`
+- scopes: `u:<your id>` (private) and `h:<family id>` (shared); kinds: `recipe`, `collection`, `shop_item`, `setting` (private only)
+
+Errors: `{error: {code, message, ...}}`.
 
 ## Limits (free tier is shared by everybody)
-- fresh recipes per phone per day: `DEVICE_DAILY_LIMIT` (5); whole server per day: `GLOBAL_DAILY_LIMIT` (150);
+- fresh recipes per account per day: `USER_DAILY_LIMIT` (20); whole server per day: `GLOBAL_DAILY_LIMIT` (150);
+- sign-in: 3 codes per email per 15 min, 10 per IP per hour, 5 guesses per code, codes live 10 minutes;
 - recipes for the same link are cached for `CACHE_DAYS` (60) and served to anybody for free;
 - Gemini free tier: at most 8 hours of YouTube video per day, public videos only (check current limits in the Gemini docs).
 
@@ -36,10 +50,10 @@ Errors: `{error: {code, message, ...}}` with codes `bad_url, bad_device, bad_req
 ```
 npm install
 GEMINI_API_KEY=... npm start        # PORT 8090, DB ./data/yumyum.db
-npm test                            # 31 tests, no network, no key needed
+npm test                            # 52 tests, no network, no key needed
 ```
-Environment: `PORT HOST DB_PATH GEMINI_API_KEY GEMINI_MODELS DEVICE_DAILY_LIMIT GLOBAL_DAILY_LIMIT CACHE_DAYS MAX_NOTE_CHARS LLM_TIMEOUT_MS TRUST_PROXY`.
+Environment: `PORT HOST DB_PATH GEMINI_API_KEY GEMINI_MODELS CODE_SECRET SMTP_URL MAIL_FROM SESSION_DAYS USER_DAILY_LIMIT DEVICE_DAILY_LIMIT GLOBAL_DAILY_LIMIT CACHE_DAYS MAX_NOTE_CHARS LLM_TIMEOUT_MS TRUST_PROXY`.
 `GEMINI_MODELS` is a comma list tried in order (default `gemini-3.5-flash,gemini-3.6-flash,gemini-3.1-flash-lite`, all confirmed on a real key on 2026-11-29: about 30 s for a full recipe on 3.5-flash). When one is overloaded, slow or retired the next answers. Google retires models quickly (2.5-flash already refuses new keys), so re-check `GET /v1beta/models` when deploying.
 
 ## Not built yet
-robots.txt check for web pages, audio-only fallback, email login, per-user history, the app-side colour table sync.
+nutrition from a food database, robots.txt check for web pages, audio-only fallback.

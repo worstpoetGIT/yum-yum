@@ -2,13 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HttpError } from '../src/errors.js'
 import { GeminiProvider } from '../src/llm.js'
-import { FakeProvider, H, YT, goodRaw, makeApp } from './helpers.js'
+import { FakeProvider, H, YT, goodRaw, makeApp, uid } from './helpers.js'
 
 const post = (app, url, payload, headers = H()) => app.inject({ method: 'POST', url, payload, headers })
 
 test('health reports whether the reader is switched on', async () => {
   const t = await makeApp()
-  assert.deepEqual((await t.app.inject({ url: '/v1/health' })).json(), { ok: true, reader: 'ready' })
+  assert.deepEqual((await t.app.inject({ url: '/v1/health' })).json(), { ok: true, reader: 'ready', mail: 'ready' })
   await t.close()
 })
 
@@ -109,7 +109,7 @@ test('Instagram needs the caption, then works from it', async () => {
   const none = await post(t.app, '/v1/recipe/link', { url: 'https://www.instagram.com/reel/ABC123/' })
   assert.equal(none.statusCode, 422)
   assert.equal(none.json().error.code, 'needs_caption')
-  assert.equal(t.store.remaining('device-aaaa1111', 5), 5)
+  assert.equal(t.store.remaining(uid(), 5), 5)
   const ok = await post(t.app, '/v1/recipe/link', { url: 'https://www.instagram.com/reel/ABC123/', caption: '3 eggs, 1 onion, turmeric, chilli. Boil eggs, fry onion, add spices, simmer.' })
   assert.equal(ok.statusCode, 200)
   assert.equal(ok.json().source, 'instagram')
@@ -152,7 +152,7 @@ test('our own failures give the slot back', async () => {
   const t = await makeApp({ provider: new FakeProvider(new HttpError(504, 'timeout', 'slow')) })
   const r = await post(t.app, '/v1/recipe/link', { url: YT })
   assert.equal(r.statusCode, 504)
-  assert.equal(t.store.remaining('device-aaaa1111', 5), 5)
+  assert.equal(t.store.remaining(uid(), 5), 5)
   await t.close()
 })
 
@@ -170,9 +170,11 @@ test('notes: English only, long enough, scaled to "makes", never cached', async 
   await t.close()
 })
 
-test('a device id is required and bodies are checked', async () => {
+test('sign-in is required and bodies are checked', async () => {
   const t = await makeApp()
-  assert.equal((await t.app.inject({ method: 'POST', url: '/v1/recipe/link', payload: { url: YT } })).json().error.code, 'bad_device')
+  const anon = await t.app.inject({ method: 'POST', url: '/v1/recipe/link', payload: { url: YT } })
+  assert.equal(anon.statusCode, 401)
+  assert.equal(anon.json().error.code, 'signed_out')
   assert.equal((await post(t.app, '/v1/recipe/link', { nope: 1 })).json().error.code, 'bad_request')
   assert.equal((await post(t.app, '/v1/recipe/link', { url: 'x'.repeat(3000) })).statusCode, 400)
   await t.close()
@@ -184,7 +186,7 @@ test('without a Gemini key the API says so instead of crashing', async () => {
   assert.equal((await t.app.inject({ url: '/v1/health' })).json().reader, 'not_configured')
   const r = await post(t.app, '/v1/recipe/link', { url: YT })
   assert.equal(r.statusCode, 503)
-  assert.equal(t.store.remaining('device-aaaa1111', 5), 5)
+  assert.equal(t.store.remaining(uid(), 5), 5)
   await t.close()
 })
 

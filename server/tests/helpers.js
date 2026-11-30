@@ -1,6 +1,7 @@
 import { buildApp } from '../src/app.js'
 import { loadConfig } from '../src/config.js'
 import { Store } from '../src/store.js'
+import { createAuth } from '../src/auth.js'
 
 /** A complete, valid LLM answer (Chicken Biryani-ish, but short). Tests copy and break it. */
 export function goodRaw(over = {}) {
@@ -36,12 +37,28 @@ export class FakeProvider {
   }
 }
 
-export async function makeApp({ provider, fetchPage, cfg = {} } = {}) {
-  const config = { ...loadConfig({}), ...cfg }
-  const store = new Store(':memory:')
-  const app = await buildApp({ config, store, provider: provider || new FakeProvider(goodRaw()), fetchPage })
-  return { app, store, config, close: async () => { await app.close(); store.close() } }
+/** Captures sign-in codes instead of emailing them. */
+export class FakeMailer {
+  constructor() { this.sent = [] }
+  async sendCode(email, code) { this.sent.push({ email, code }) }
+  last(email) { return [...this.sent].reverse().find((m) => m.email === email)?.code }
 }
 
-export const H = (device = 'device-aaaa1111') => ({ 'x-device-id': device })
+let current = null
+export async function makeApp({ provider, fetchPage, cfg = {}, mailer = new FakeMailer() } = {}) {
+  const config = { ...loadConfig({}), deviceDailyLimit: 5, ...cfg }
+  const store = new Store(':memory:')
+  const app = await buildApp({ config, store, provider: provider || new FakeProvider(goodRaw()), fetchPage, mailer })
+  const auth = createAuth({ store, mailer, config })
+  current = { auth, tokens: {}, users: {} }
+  return { app, store, config, mailer, close: async () => { await app.close(); store.close() } }
+}
+
+/** Auth header for a named test person (signed in straight away, no email). */
+export const H = (name = 'device-aaaa1111') => {
+  if (!current.tokens[name]) { const s = current.auth.openSession(`${name}@example.com`, 'test'); current.tokens[name] = s.token; current.users[name] = s.user.id }
+  return { authorization: `Bearer ${current.tokens[name]}` }
+}
+/** The user id behind a named test person. */
+export const uid = (name = 'device-aaaa1111') => { H(name); return current.users[name] }
 export const YT = 'https://youtu.be/dQw4w9WgXcQ'

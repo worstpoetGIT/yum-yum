@@ -15,7 +15,36 @@ export class Store {
       CREATE TABLE IF NOT EXISTS usage (device TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (device, day));
       CREATE TABLE IF NOT EXISTS global_usage (day TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0);
     `)
+    this.db.exec('PRAGMA foreign_keys = ON')
+    this.db.exec(`
+      -- accounts: open sign-up with a 6-digit email code, opaque session tokens (only their hash is stored)
+      CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, created_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS login_codes (email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS login_requests (key TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS login_requests_key ON login_requests (key, at);
+      CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        device TEXT, created_at INTEGER NOT NULL, last_used INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+      -- family groups: members share recipes, collections and one shopping list
+      CREATE TABLE IF NOT EXISTS households (id TEXT PRIMARY KEY, name TEXT NOT NULL, owner_id TEXT NOT NULL REFERENCES users(id), created_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS members (household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        role TEXT NOT NULL, joined_at INTEGER NOT NULL, PRIMARY KEY (household_id, user_id));
+      CREATE TABLE IF NOT EXISTS invites (code TEXT PRIMARY KEY, household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+        created_by TEXT NOT NULL, expires_at INTEGER NOT NULL, uses_left INTEGER NOT NULL);
+      -- everything the phone syncs. scope is 'u:<user id>' (private) or 'h:<household id>' (shared)
+      CREATE TABLE IF NOT EXISTS items (scope TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL,
+        deleted INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL, updated_by TEXT, PRIMARY KEY (scope, id));
+      CREATE INDEX IF NOT EXISTS items_scope_seq ON items (scope, seq);
+      CREATE TABLE IF NOT EXISTS counters (name TEXT PRIMARY KEY, value INTEGER NOT NULL);
+      INSERT OR IGNORE INTO counters (name, value) VALUES ('seq', 0);
+    `)
   }
+
+  /** Run fn inside one write transaction (SQLite serialises writers, so this is atomic). */
+  tx(fn) {
+    this.db.exec('BEGIN IMMEDIATE')
+    try { const r = fn(); this.db.exec('COMMIT'); return r } catch (e) { try { this.db.exec('ROLLBACK') } catch {} throw e }
+  }
+  nextSeq() { return this.db.prepare("UPDATE counters SET value = value + 1 WHERE name = 'seq' RETURNING value").get().value }
 
   getCache(key, maxAgeDays, now = Date.now()) {
     const row = this.db.prepare('SELECT recipe, created_at FROM cache WHERE key = ?').get(key)

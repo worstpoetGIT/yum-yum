@@ -13,7 +13,7 @@ Everything is written out in English.
 | `preview/` | A clickable UI preview of the phone app (single HTML file, sample data). Open `preview/index.html` through any static web server. |
 
 ## Status
-Early. The server reads real videos and passes 35 tests; accounts, sync, family sharing, food-database nutrition and the phone app are being built.
+Early. The server reads real videos, has email sign-in, offline sync and family sharing, and passes 52 tests. Food-database nutrition and the phone app are next.
 
 ## Cost
 Built to run at zero cost: Gemini free tier, an always-free VM, free email for login codes, public-domain nutrition data.
