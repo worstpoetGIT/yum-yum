@@ -10,10 +10,11 @@ Everything is written out in English.
 | Folder | What |
 |---|---|
 | `server/` | The recipe reader API (Node, Fastify, SQLite, Gemini). See [server/README.md](server/README.md). |
-| `preview/` | A clickable UI preview of the phone app (single HTML file, sample data). Open `preview/index.html` through any static web server. |
+| `app/` | The phone app (Vite + Capacitor 8, iPhone and Android). See [app/README.md](app/README.md). |
+| `preview/` | The original clickable UI mock-up with sample data. |
 
 ## Status
-Early. The server reads real videos, has email sign-in, offline sync, family sharing and USDA-database nutrition, and passes 58 tests. The phone app is next.
+Early. The server reads real videos, has email sign-in, offline sync, family sharing and USDA-database nutrition, and passes 58 tests. The phone app (iPhone + Android) is in `app/`; it runs against the server and is waiting for the server to be deployed.
 
 ## Cost
 Built to run at zero cost: Gemini free tier, an always-free VM, free email for login codes, public-domain nutrition data.

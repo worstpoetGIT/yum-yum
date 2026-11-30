@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#fdf6ea">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self'; connect-src 'self' %VITE_API_BASE%; script-src 'self'">
+<title>Yum Yum</title>
+</head>
+<body>
+<div id="phone">
+
+<!-- ================= SIGN IN ================= -->
+<section class="screen" id="signin">
+  <div class="scroll">
+    <div class="top"><div class="brand">Yum Yum</div></div>
+    <h1 class="hero">Sign in</h1>
+    <p class="sub" id="signinSub">We email you a 6-digit code. No password.</p>
+    <div id="stepEmail">
+      <input class="field-in" id="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="you@example.com">
+      <button class="cta" id="sendCode" style="margin-top:14px">Send code</button>
+    </div>
+    <div id="stepCode" hidden>
+      <input class="field-in code-in" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
+      <button class="cta" id="verify" style="margin-top:14px">Sign in</button>
+      <button class="linkbtn" id="otherEmail">Use a different email</button>
+    </div>
+    <p class="hint" id="signinMsg"></p>
+  </div>
+</section>
+
+<!-- ================= HOME ================= -->
+<section class="screen" id="home">
+  <div class="scroll">
+    <div class="top"><div class="brand">Yum Yum</div><span class="muted" id="quotaTxt"></span></div>
+    <h1 class="hero">What are we<br>cooking today?</h1>
+    <p class="sub">Paste any cooking video or page. I'll find the recipe.</p>
+    <div class="pasteBox">
+      <input id="url" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="Paste a YouTube or Instagram link">
+      <button class="icon-btn" id="pasteBtn" aria-label="Paste"><svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg></button>
+      <button class="go" id="goLink" aria-label="Go"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="two">
+      <button class="tile t-note" id="goNote"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><div><b>Write a note</b><small>Type it your way</small></div></button>
+      <button class="tile t-scan" disabled><svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/></svg><div><b>Scan a page</b><small>Coming later</small></div></button>
+    </div>
+    <div class="sec" style="margin-top:26px"><h3>Your recipes</h3><span id="count"></span></div>
+    <div class="grid" id="homeGrid"></div>
+  </div>
+</section>
+
+<!-- ================= SAVED ================= -->
+<section class="screen" id="saved">
+  <div class="scroll">
+    <div class="top"><div class="brand">Recipes</div><span class="muted" id="count2"></span></div>
+    <input class="field-in" id="search" type="search" placeholder="Search title, ingredient or tag" style="margin-bottom:6px">
+    <div class="chips" id="chipRow"></div>
+    <div class="grid" id="savedGrid"></div>
+  </div>
+</section>
+
+<!-- ================= SHOPPING ================= -->
+<section class="screen" id="shop">
+  <div class="scroll">
+    <div class="top"><div class="brand">Shopping list</div><span class="muted" id="shopWho"></span></div>
+    <div class="addRow"><input id="shopIn" placeholder="Add an item" autocapitalize="sentences"><button id="shopAdd" aria-label="Add">+</button></div>
+    <div id="shopList"></div>
+  </div>
+</section>
+
+<!-- ================= FAMILY & ACCOUNT ================= -->
+<section class="screen" id="family">
+  <div class="scroll">
+    <div class="top"><div class="brand">Family</div></div>
+    <div id="famBox"></div>
+    <div class="card acct">
+      <h3>You</h3>
+      <p class="muted" id="acctEmail"></p>
+      <p class="muted" id="acctQuota"></p>
+      <button class="btn2" id="signOut">Sign out</button>
+      <details class="danger"><summary>Delete my account</summary>
+        <p class="hint">Deletes your private recipes and settings. Families you made pass to the longest member. Type your email to confirm.</p>
+        <input class="field-in" id="delConfirm" type="email" autocapitalize="off" placeholder="your email">
+        <button class="cta red" id="delAccount" style="margin-top:10px">Delete account</button>
+      </details>
+    </div>
+  </div>
+</section>
+
+<nav class="tabbar" id="tabbar">
+  <button class="tab on" data-go="home"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg>Home</button>
+  <button class="tab" data-go="saved"><svg viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"/></svg>Recipes</button>
+  <button class="tab" data-go="shop"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.8a1 1 0 0 0 1-.8L20 8H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>Shopping<i class="badge" id="badge">0</i></button>
+  <button class="tab" data-go="family"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 20c0-2.6 1-4.5 3-4.9 2 .4 3 2.3 3 4.9"/></svg>Family</button>
+</nav>
+
+<!-- ================= NOTE ================= -->
+<section class="screen" id="note">
+  <div class="scroll">
+    <div class="top"><button class="back" data-back><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><span class="muted">Write a note</span><span style="width:42px"></span></div>
+    <h1 class="hero" style="font-size:34px">Jot it down</h1>
+    <p class="sub">Write the recipe any way you like, in English. I'll tidy it up.</p>
+    <textarea class="note" id="noteText" placeholder="2 cups rice, fry onion till brown, add chicken, cook 20 min..."></textarea>
+    <div class="field"><span>This makes (people)</span><input id="noteServ" type="number" step="0.5" min="0.5" value="4" inputmode="decimal"></div>
+  </div>
+  <div class="dock"><button class="cta" id="noteGo">Tidy it up<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+</section>
+
+<!-- ================= LOADING ================= -->
+<section class="screen load" id="loading">
+  <svg class="pot" viewBox="0 0 64 64"><use href="#i-pot"/></svg>
+  <div class="steps" id="stepsBox"></div>
+</section>
+
+<!-- ================= ERROR ================= -->
+<section class="screen load" id="error">
+  <div class="err">
+    <h2 id="errTitle">Something went wrong</h2>
+    <p class="muted" id="errMsg" style="line-height:1.5;margin:0 0 18px"></p>
+    <div id="captionBox" hidden>
+      <textarea class="note" id="caption" style="min-height:140px" placeholder="Paste the reel's caption here"></textarea>
+      <button class="cta" id="captionGo" style="margin:12px 0">Read the caption</button>
+    </div>
+    <button class="cta" data-back id="errBack">Go back</button>
+  </div>
+</section>
+
+<!-- ================= STOMACHS ================= -->
+<section class="screen stom" id="stom">
+  <div class="scroll" style="width:100%">
+    <div class="top"><button class="back" data-back><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><span class="muted" id="stomTitle"></span><span style="width:42px"></span></div>
+    <h1 class="hero" style="font-size:40px;margin-top:10px">How many<br>stomachs?</h1>
+    <svg class="stomSvg" viewBox="0 0 120 140" id="stomSvg"></svg>
+    <div class="bigNum" id="bigNum">3</div>
+    <div class="muted" id="bigWord">stomachs</div>
+    <div class="stepper"><button class="rb" id="minus" aria-label="Less">−</button><button class="rb" id="plus" aria-label="More">+</button></div>
+    <div class="qchips" id="qchips"></div>
+    <p class="hint" id="stomHint" style="max-width:300px;margin:14px auto 0">Halves count. One light eater? Try 2.5.</p>
+  </div>
+  <div class="dock"><button class="cta" id="stomGo">Show quantities<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+</section>
+
+<!-- ================= RECIPE ================= -->
+<section class="screen rc" id="recipe">
+  <div class="scroll" style="padding-top:0">
+    <div class="rhead">
+      <div class="blob"></div>
+      <div class="in">
+        <div class="crumb"><button class="back" data-back style="background:rgba(255,255,255,.2)"><svg viewBox="0 0 24 24" style="stroke:#fff"><path d="M15 6l-6 6 6 6"/></svg></button><span id="crumbTxt"></span><span class="timePill" id="timePill"></span></div>
+        <h1 id="rTitle"></h1>
+      </div>
+      <svg class="hero-ic" id="heroIc" viewBox="0 0 200 200"></svg>
+      <button class="colorDot" id="colorBtn"><i></i>Colour</button>
+    </div>
+    <div class="servRow"><h3>Ingredients</h3><button class="servPill" id="servPill"></button></div>
+    <div class="acts"><button class="btn-add" id="addAll"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add to shopping list</button></div>
+    <div class="ings" id="ings"></div>
+    <p class="hint">Tap any amount to change it. ≈ means it was estimated because the source never said.</p>
+    <div class="nutri" id="nutri"></div>
+    <h3 class="stepsH">Method</h3>
+    <ol class="stepsList" id="stepsList"></ol>
+    <div class="recipeFoot" id="recipeFoot"></div>
+  </div>
+  <div class="dock" id="recipeDock"><button class="cta" id="saveRecipe">Save recipe</button></div>
+</section>
+
+<div id="toast"></div>
+<div class="sheet" id="colorSheet"><div class="sheetIn">
+  <div class="grab"></div><h3 style="font-size:26px">Recipe colour</h3>
+  <p class="hint" style="margin:6px 0 0">Every recipe gets its own. Crossed-out colours are already used.</p>
+  <div class="swatches" id="swatches"></div>
+  <div class="hint" style="margin:0 0 6px">Or pick any colour</div>
+  <input type="color" id="wheel" value="#b94039">
+  <button class="cta" style="margin-top:16px" data-close>Done</button>
+</div></div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

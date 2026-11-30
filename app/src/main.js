@@ -1,0 +1,429 @@
+import '@fontsource/figtree/400.css'
+import '@fontsource/figtree/600.css'
+import '@fontsource/figtree/700.css'
+import '@fontsource/dm-serif-display/400.css'
+import '@fontsource/fraunces/600.css'
+import '@fontsource/pacifico/400.css'
+import '@fontsource/abril-fatface/400.css'
+import '@fontsource/lobster/400.css'
+import '@fontsource/playfair-display/700-italic.css'
+import './base.css'
+import './app.css'
+import spriteHtml from './sprite.html?raw'
+import { Capacitor } from '@capacitor/core'
+import { api } from './api.js'
+import * as data from './data.js'
+import { db } from './db.js'
+import { EXTRA_SYMBOLS, coverFor, ingredientIcon, iu } from './icons.js'
+import { clearToken, getToken, lastEmail, rememberEmail, setToken } from './session.js'
+import { runSplash } from './splash.js'
+import { onSynced, syncNow, syncSoon } from './sync.js'
+
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)]
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
+// ---------- look: colour per recipe, font per recipe, system light/dark
+const SWATCH_HUE = { Chilli: 28, Saffron: 70, Turmeric: 88, Basil: 140, Mint: 165, Sage: 125, Lagoon: 210, Blueberry: 250, Plum: 320, Beet: 350, Peach: 50, Clay: 40, Olive: 108, Teal: 190, Fig: 300, Rose: 10, Cocoa: 55, Pistachio: 118, Ink: 265, Mango: 78, Cherry: 15, Lilac: 285, Pine: 155, Sand: 85 }
+const FONT_BY_MOOD = { elegant: "'Playfair Display'", playful: "'Pacifico'", rustic: "'Fraunces'", bold: "'Abril Fatface'", retro: "'Lobster'", handwritten: "'Pacifico'", modern: "'DM Serif Display'", festive: "'Lobster'" }
+const fontFor = (r) => FONT_BY_MOOD[r.font_mood] || "'DM Serif Display'"
+function hueFor(entry) {
+  if (SWATCH_HUE[entry.swatch] != null) return SWATCH_HUE[entry.swatch]
+  let h = 0; for (const c of entry.recipe.title || '') h = (h * 31 + c.charCodeAt(0)) >>> 0
+  return h % 360
+}
+function applyColour(el, entry) {
+  el.classList.add('rc'); el.style.setProperty('--h', hueFor(entry))
+  if (entry.custom_color) { el.classList.add('custom'); el.style.setProperty('--cus', entry.custom_color) } else el.classList.remove('custom')
+}
+function applyTheme() {
+  const dark = matchMedia('(prefers-color-scheme:dark)').matches
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  $('meta[name=theme-color]').content = dark ? '#000' : '#fdf6ea'
+}
+
+// ---------- navigation
+let stack = ['home']
+const TABS = ['home', 'saved', 'shop', 'family']
+function show(id, push = true) {
+  $$('.screen').forEach((s) => s.classList.remove('on'))
+  $(`#${id}`).classList.add('on')
+  if (push && stack[stack.length - 1] !== id) stack.push(id)
+  $('#tabbar').style.display = TABS.includes(id) ? 'flex' : 'none'
+  $$('.tab').forEach((t) => t.classList.toggle('on', t.dataset.go === id))
+  if (id === 'home') renderHome(); if (id === 'saved') renderSaved(); if (id === 'shop') renderShop(); if (id === 'family') renderFamily()
+}
+function back() {
+  stack.pop()
+  let p = stack[stack.length - 1] || 'home'
+  while (['loading', 'error'].includes(p)) { stack.pop(); p = stack[stack.length - 1] || 'home' }
+  show(p, false)
+}
+$$('[data-back]').forEach((b) => (b.onclick = back))
+$$('.tab').forEach((t) => (t.onclick = () => { stack = [t.dataset.go]; show(t.dataset.go, false) }))
+$$('[data-close]').forEach((b) => (b.onclick = () => $$('.sheet').forEach((s) => s.classList.remove('on'))))
+$$('.sheet').forEach((s) => (s.onclick = (e) => { if (e.target === s) s.classList.remove('on') }))
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2000) }
+
+// ---------- quantities
+const FR = { 0.25: '¼', 0.5: '½', 0.75: '¾' }
+function fmtQ(q, u) {
+  if (u === 'g' || u === 'ml') { if (q >= 1000) return `${Math.round(q / 100) / 10} ${u === 'g' ? 'kg' : 'L'}`; return `${q < 100 ? Math.max(1, Math.round(q / 5) * 5) : Math.round(q / 10) * 10} ${u}` }
+  if (u === 'pcs') { const r = Math.max(1, Math.round(q)); return `${r} ${r === 1 ? 'pc' : 'pcs'}` }
+  const r = Math.max(0.25, Math.round(q * 4) / 4), w = Math.floor(r), f = r - w
+  return `${(w || '') + (f ? FR[f] : '') || '¼'} ${u}`
+}
+const stomWord = (n) => `${n % 1 ? n.toFixed(1) : n} ${n === 1 ? 'stomach' : 'stomachs'}`
+const vd = (v) => `<span class="vd ${v ? 'v' : 'n'}"></span>`
+
+// ---------- sign in
+async function signedIn() { return Boolean(await getToken()) }
+function signinStep(code) { $('#stepEmail').hidden = code; $('#stepCode').hidden = !code; $('#signinMsg').textContent = '' }
+$('#email').value = lastEmail()
+$('#sendCode').onclick = async () => {
+  const email = $('#email').value.trim()
+  if (!email) return $('#email').focus()
+  $('#sendCode').disabled = true
+  try {
+    await api('/v1/auth/request', { method: 'POST', body: { email }, auth: false })
+    rememberEmail(email); signinStep(true)
+    $('#signinSub').textContent = `We sent a code to ${email}. It works for 10 minutes.`
+    $('#code').value = ''; $('#code').focus()
+  } catch (e) { $('#signinMsg').textContent = e.message } finally { $('#sendCode').disabled = false }
+}
+$('#otherEmail').onclick = () => { signinStep(false); $('#signinSub').textContent = 'We email you a 6-digit code. No password.' }
+$('#code').oninput = () => { if ($('#code').value.replace(/\D/g, '').length === 6) $('#verify').click() }
+$('#verify').onclick = async () => {
+  $('#verify').disabled = true
+  try {
+    const r = await api('/v1/auth/verify', { method: 'POST', body: { email: $('#email').value.trim(), code: $('#code').value.replace(/\D/g, ''), device: Capacitor.getPlatform() }, auth: false })
+    await setToken(r.token)
+    await startSignedIn()
+  } catch (e) { $('#signinMsg').textContent = e.message } finally { $('#verify').disabled = false }
+}
+async function signOut(local = true) {
+  try { if (local) await api('/v1/auth/logout', { method: 'POST' }) } catch {}
+  await clearToken(); await db.clear()
+  stack = ['signin']; signinStep(false); show('signin', false)
+}
+
+// ---------- recipe cards
+let filter = 'All'
+function cardHTML(item) {
+  const e = item.data, r = e.recipe
+  return `<button class="rcard rc" data-scope="${esc(item.scope)}" data-id="${esc(item.id)}">
+    <svg class="ic" viewBox="0 0 200 200"><use href="#${coverFor(r)}"/></svg>
+    <div><div class="ttl" style="font-family:${fontFor(r)}">${esc(r.title)}</div></div>
+    <div><div class="meta">${vd(r.veg)}<span>${r.time_minutes} min</span>${item.scope.startsWith('h:') ? '<span>· family</span>' : ''}</div></div></button>`
+}
+function bindCards(root, items) {
+  root.querySelectorAll('.rcard').forEach((c) => {
+    const item = items.find((i) => i.id === c.dataset.id && i.scope === c.dataset.scope)
+    applyColour(c, item.data)
+    c.onclick = () => openSaved(item)
+  })
+}
+async function renderHome() {
+  const items = await data.recipes()
+  $('#count').textContent = items.length ? `${items.length} saved` : ''
+  $('#homeGrid').innerHTML = items.length ? items.slice(0, 6).map(cardHTML).join('') : '<div class="empty-home" style="grid-column:1/3">Your saved recipes show up here.</div>'
+  bindCards($('#homeGrid'), items)
+  if (data.me?.quota) $('#quotaTxt').textContent = `${data.me.quota.remaining} left today`
+  updBadge()
+}
+async function renderSaved() {
+  const all = await data.recipes()
+  const cats = ['All', 'Veg', 'Non-veg', ...new Set(all.map((i) => i.data.recipe.category))]
+  if (!cats.includes(filter)) filter = 'All'
+  $('#chipRow').innerHTML = cats.map((c) => `<button class="chip ${c === filter ? 'on' : ''}" data-f="${esc(c)}">${c === 'Veg' ? vd(true) + ' ' : c === 'Non-veg' ? vd(false) + ' ' : ''}${esc(c)}</button>`).join('')
+  $('#chipRow').querySelectorAll('.chip').forEach((c) => (c.onclick = () => { filter = c.dataset.f; renderSaved() }))
+  const q = $('#search').value.trim().toLowerCase()
+  const list = all.filter((i) => {
+    const r = i.data.recipe
+    if (filter === 'Veg' && !r.veg) return false
+    if (filter === 'Non-veg' && r.veg) return false
+    if (!['All', 'Veg', 'Non-veg'].includes(filter) && r.category !== filter) return false
+    if (!q) return true
+    return [r.title, r.cuisine, ...(r.tags || []), ...r.ingredients.map((g) => g.name)].join(' ').toLowerCase().includes(q)
+  })
+  $('#count2').textContent = `${all.length} saved`
+  $('#savedGrid').innerHTML = list.length ? list.map(cardHTML).join('') : '<div class="empty-home" style="grid-column:1/3">Nothing matches.</div>'
+  bindCards($('#savedGrid'), list)
+}
+$('#search').oninput = () => renderSaved()
+
+// ---------- reading a link or a note
+let pending = null // { kind:'link'|'note', url?, text?, makes? }
+const usedSwatches = async () => (await data.recipes()).map((i) => i.data.swatch).filter(Boolean)
+function loadingSteps(kind) {
+  const steps = kind === 'note' ? ['Reading your note', 'Tidying the quantities', 'Working out nutrition'] : ['Opening the link', 'Watching and listening', 'Writing every step in English', 'Working out nutrition']
+  $('#stepsBox').innerHTML = steps.map((s) => `<div class="stp"><i></i><span>${s}</span></div>`).join('')
+  const els = $$('.stp'); let i = 0
+  clearInterval(loadingSteps.t)
+  els[0].classList.add('on')
+  loadingSteps.t = setInterval(() => { if (i < els.length - 1) { els[i].classList.add('done'); i++; els[i].classList.add('on') } }, kind === 'note' ? 5000 : 12000)
+}
+const ERR_TITLE = { language_not_supported: 'Language not detected', needs_caption: 'Instagram needs the caption', daily_limit: 'That’s today’s recipes', busy_today: 'Busy today', offline: 'No connection', not_a_recipe: 'No recipe found', note_not_english: 'English only, for now' }
+function showError(e) {
+  clearInterval(loadingSteps.t)
+  $('#errTitle').textContent = ERR_TITLE[e.code] || 'Something went wrong'
+  let msg = e.message
+  if (e.code === 'language_not_supported') msg = `I heard ${e.extra.detected || 'a language'} I don’t know yet. For now: ${(e.extra.supported || []).join(', ')}.`
+  $('#errMsg').textContent = msg
+  $('#captionBox').hidden = e.code !== 'needs_caption'
+  $('#errBack').textContent = e.code === 'needs_caption' ? 'Cancel' : 'Go back'
+  show('error')
+}
+async function readRecipe(extra = {}) {
+  loadingSteps(pending.kind); show('loading')
+  try {
+    const used = await usedSwatches()
+    const r = pending.kind === 'note'
+      ? await api('/v1/recipe/note', { method: 'POST', body: { text: pending.text, makes: pending.makes, used } })
+      : await api('/v1/recipe/link', { method: 'POST', body: { url: pending.url, used, ...extra } })
+    clearInterval(loadingSteps.t)
+    if (data.me?.quota) data.me.quota.remaining = r.remaining
+    const entry = { recipe: r.recipe, swatch: r.recipe.swatch, source: r.source, source_url: pending.url || null, stomachs: r.recipe.base_servings, overrides: {} }
+    openStomach({ entry, item: null })
+  } catch (e) { showError(e) }
+}
+$('#pasteBtn').onclick = async () => {
+  try {
+    if (Capacitor.isNativePlatform()) { const { Clipboard } = await import('@capacitor/clipboard'); $('#url').value = (await Clipboard.read()).value || '' }
+    else $('#url').value = await navigator.clipboard.readText()
+  } catch { $('#url').focus() }
+}
+$('#goLink').onclick = () => {
+  const url = $('#url').value.trim()
+  if (!url) return $('#url').focus()
+  pending = { kind: 'link', url }; readRecipe()
+}
+$('#url').onkeydown = (e) => { if (e.key === 'Enter') $('#goLink').click() }
+$('#captionGo').onclick = () => { const c = $('#caption').value.trim(); if (c.length < 20) return $('#caption').focus(); stack.pop(); readRecipe({ caption: c }) }
+$('#goNote').onclick = () => show('note')
+$('#noteGo').onclick = () => {
+  const text = $('#noteText').value.trim()
+  if (text.length < 20) return toast('Write a bit more first')
+  pending = { kind: 'note', text, makes: parseFloat($('#noteServ').value) || undefined }; readRecipe()
+}
+
+// ---------- how many stomachs
+let cur = null // { entry, item } : item is the saved db item, or null for a fresh recipe
+function openStomach(c) { cur = c; $('#stomTitle').textContent = c.entry.recipe.title; drawStomach(); show('stom') }
+function drawStomach() {
+  const n = cur.entry.stomachs, r = cur.entry.recipe, fill = Math.min(1, n / 8), y = 128 - fill * 104
+  $('#bigNum').textContent = n % 1 ? n.toFixed(1) : n
+  $('#bigWord').textContent = n === 1 ? 'stomach' : 'stomachs'
+  const P = 'M44 10C44 22 54 24 60 30C80 30 100 40 102 70C104 108 80 128 54 124C28 120 16 100 24 78C30 62 46 60 46 46C46 36 38 30 44 10Z'
+  $('#stomSvg').innerHTML = `<defs><clipPath id="sc"><rect x="0" y="${y}" width="120" height="${140 - y}"/></clipPath></defs>
+    <g clip-path="url(#sc)"><path d="${P}" fill="var(--red)" opacity=".85"/></g><path d="${P}" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="64" cy="72" r="3.2" fill="var(--ink)"/><circle cx="84" cy="74" r="3.2" fill="var(--ink)"/><path d="M66 90Q76 98 86 90" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>`
+  $('#qchips').innerHTML = [1, 2, 2.5, 3, 4, 6].map((v) => `<button class="chip ${v === n ? 'on' : ''}" data-v="${v}">${v}</button>`).join('')
+  $$('#qchips .chip').forEach((c) => (c.onclick = () => { cur.entry.stomachs = +c.dataset.v; drawStomach() }))
+  $('#stomHint').textContent = r.servings_estimated ? `The video didn’t say; it looks like it feeds about ${r.base_servings}. Halves count.` : `The original feeds ${r.base_servings}. Halves count: one light eater? Try 2.5.`
+}
+$('#minus').onclick = () => { cur.entry.stomachs = Math.max(0.5, cur.entry.stomachs - 0.5); drawStomach() }
+$('#plus').onclick = () => { cur.entry.stomachs = Math.min(50, cur.entry.stomachs + 0.5); drawStomach() }
+$('#stomGo').onclick = async () => { if (cur.item) cur.item = await data.updateRecipe(cur.item, { stomachs: cur.entry.stomachs }); openRecipe() }
+
+// ---------- the recipe
+function openSaved(item) { cur = { entry: structuredClone(item.data), item }; openRecipe() }
+function amountOf(g) {
+  const o = cur.entry.overrides?.[g.key]
+  if (o) return o
+  const q = g.qty * cur.entry.stomachs / cur.entry.recipe.base_servings
+  return fmtQ(q, g.unit)
+}
+function stepText(text) {
+  const r = cur.entry.recipe
+  return esc(text).replace(/\{([a-z][a-z0-9_]*)\}/g, (m, k) => {
+    const g = r.ingredients.find((x) => x.key === k)
+    if (!g) return ''
+    const o = cur.entry.overrides?.[k]
+    return `<strong>${esc(o || (g.unit === 'pcs' ? Math.max(1, Math.round(g.qty * cur.entry.stomachs / r.base_servings)) : amountOf(g)))}</strong>`
+  })
+}
+async function openRecipe() {
+  const e = cur.entry, r = e.recipe
+  applyColour($('#recipe'), e)
+  $('#rTitle').textContent = r.title; $('#rTitle').style.fontFamily = fontFor(r)
+  // long names must fit above the colour button: shrink the type instead of spilling over
+  const len = r.title.length
+  $('#rTitle').style.fontSize = len > 44 ? '24px' : len > 34 ? '28px' : len > 22 ? '32px' : ''
+  $('#crumbTxt').textContent = [r.cuisine, r.category].filter(Boolean).join(' • ')
+  $('#timePill').textContent = r.time_minutes >= 60 ? `${Math.floor(r.time_minutes / 60)}h ${r.time_minutes % 60 ? (r.time_minutes % 60) + 'm' : ''}` : `${r.time_minutes}m`
+  $('#heroIc').innerHTML = `<use href="#${coverFor(r)}"/>`
+  await drawRecipe(); show('recipe'); $('#recipe .scroll').scrollTop = 0
+}
+async function drawRecipe() {
+  const e = cur.entry, r = e.recipe, rid = cur.item?.id || 'new'
+  $('#servPill').innerHTML = `${vd(r.veg)} ${stomWord(e.stomachs)} ▾`
+  $('#servPill').onclick = () => show('stom')
+  const inList = await Promise.all(r.ingredients.map((g) => (cur.item ? data.inShop(rid, g.key) : false)))
+  $('#ings').innerHTML = r.ingredients.map((g, i) => `<div class="ing"><button class="plus ${inList[i] ? 'on' : ''}" data-k="${esc(g.key)}" aria-label="Add to shopping list">${inList[i] ? '✓' : '+'}</button>
+    <svg viewBox="0 0 64 64">${iu(ingredientIcon(g.name))}</svg><div><b>${esc(g.name)}</b><button class="q ${g.estimated ? 'est' : ''}" data-k="${esc(g.key)}"><span>${esc(amountOf(g))}</span></button></div></div>`).join('')
+  $$('#ings .plus').forEach((b) => (b.onclick = async () => { await addLines(r.ingredients.filter((g) => g.key === b.dataset.k)); drawRecipe() }))
+  $$('#ings .q').forEach((b) => (b.onclick = () => editAmount(b)))
+  $('#stepsList').innerHTML = r.steps.map((st) => `<li><div><b>${esc(st.title)}</b><p>${stepText(st.text)}</p></div></li>`).join('')
+  drawNutrition()
+  const src = e.source_url ? `From <a href="${esc(e.source_url)}" target="_blank" rel="noopener">${esc(e.source_url)}</a>. ` : e.source === 'note' ? 'From your note. ' : ''
+  $('#recipeFoot').innerHTML = `${src}Detected language: ${esc(r.language_name)}.`
+  drawDock()
+}
+function editAmount(b) {
+  if (b.classList.contains('edit')) return
+  const old = b.textContent.trim()
+  b.classList.add('edit'); b.innerHTML = `<input value="${esc(old)}" inputmode="decimal">`
+  const inp = b.querySelector('input'); inp.focus(); inp.select()
+  inp.onblur = async () => {
+    const v = inp.value.trim()
+    cur.entry.overrides = { ...(cur.entry.overrides || {}), [b.dataset.k]: v && v !== old ? v : cur.entry.overrides?.[b.dataset.k] }
+    if (!cur.entry.overrides[b.dataset.k]) delete cur.entry.overrides[b.dataset.k]
+    if (cur.item) cur.item = await data.updateRecipe(cur.item, { overrides: cur.entry.overrides })
+    drawRecipe()
+  }
+  inp.onkeydown = (ev) => { if (ev.key === 'Enter') inp.blur() }
+}
+const DV = { protein_g: 50, carbs_g: 275, fat_g: 78, fibre_g: 28, sugar_g: 50, sat_fat_g: 20 }
+function drawNutrition() {
+  const n = cur.entry.recipe.nutrition
+  if (!n) { $('#nutri').innerHTML = '<div class="nHead"><h3>Nutrition</h3></div><p class="hint">Not available for this recipe.</p>'; return }
+  const p = n.per_serving
+  const row = (l, k) => `<div class="nrow"><span>${l}</span><i><b style="width:${Math.min(100, Math.round((p[k] / DV[k]) * 100))}%"></b></i><span>${p[k]} g</span></div>`
+  const mini = (l, v, u) => `<span>${l}<b>${v} ${u}</b></span>`
+  const r = cur.entry.recipe
+  $('#nutri').innerHTML = `<div class="nHead"><h3>Nutrition</h3><span class="est">per serving</span></div>
+    <div class="kcal"><b>${p.kcal}</b><span>kcal per stomach</span></div>
+    ${row('Protein', 'protein_g')}${row('Carbs', 'carbs_g')}${row('Fat', 'fat_g')}${row('Sat. fat', 'sat_fat_g')}${row('Fibre', 'fibre_g')}${row('Sugar', 'sugar_g')}
+    <div class="mini">${mini('Sodium', p.sodium_mg, 'mg')}${mini('Potassium', p.potassium_mg, 'mg')}${mini('Calcium', p.calcium_mg, 'mg')}${mini('Iron', p.iron_mg, 'mg')}${mini('Vitamin A', p.vit_a_ug, 'µg')}${mini('Vitamin C', p.vit_c_mg, 'mg')}${mini('Cholesterol', p.cholesterol_mg, 'mg')}</div>
+    <p class="hint" style="margin-bottom:0">One serving = one stomach = the whole dish ÷ ${r.base_servings}${r.servings_estimated ? ' (estimated)' : ''}. ${stomWord(cur.entry.stomachs)}: about ${Math.round(p.kcal * cur.entry.stomachs).toLocaleString()} kcal in total. From ${esc(n.source)}, ${n.coverage_pct}% of the ingredients matched. A guide, not medical advice.</p>`
+}
+function drawDock() {
+  const fam = data.family()
+  if (!cur.item) { $('#recipeDock').innerHTML = '<button class="cta" id="saveRecipe">Save recipe</button>'; $('#saveRecipe').onclick = saveCurrent; return }
+  const shared = cur.item.scope.startsWith('h:')
+  $('#recipeDock').innerHTML = `${fam && !shared ? '<button class="cta" id="shareFam">Share with family</button>' : `<span class="cta" style="background:var(--chip);color:var(--ink);box-shadow:none">${shared ? 'In your family' : 'Saved'} ✓</span>`}<button class="btn2" id="delRecipe">Delete</button>`
+  if ($('#shareFam')) $('#shareFam').onclick = async () => { cur.item = await data.shareRecipe(cur.item); toast(`Shared with ${fam.name}`); drawDock() }
+  $('#delRecipe').onclick = async () => { if (!confirm('Delete this recipe?')) return; await data.deleteRecipe(cur.item); toast('Deleted'); stack = ['saved']; show('saved', false) }
+}
+async function saveCurrent() {
+  cur.item = await data.saveRecipe(cur.entry)
+  toast('Saved'); drawDock(); renderHome()
+}
+async function addLines(lines) {
+  if (!cur.item) await saveCurrent() // the shopping list points at a saved recipe
+  const f = cur.entry.stomachs / cur.entry.recipe.base_servings
+  const n = await data.addToShop(lines.map((g) => ({ key: g.key, name: g.name, unit: g.unit, qty: g.qty * f, icon: ingredientIcon(g.name) })), cur.entry.recipe.title, cur.item.id)
+  toast(n ? `Added ${n} to the shopping list` : 'Updated for your stomachs'); updBadge()
+}
+$('#addAll').onclick = async () => { await addLines(cur.entry.recipe.ingredients); drawRecipe() }
+
+// colour sheet
+$('#colorBtn').onclick = async () => {
+  const used = new Set(await usedSwatches())
+  $('#swatches').innerHTML = Object.entries(SWATCH_HUE).map(([name, h]) => {
+    const isMine = cur.entry.swatch === name && !cur.entry.custom_color
+    return `<button class="sw rc ${used.has(name) && !isMine ? 'used' : ''} ${isMine ? 'sel' : ''}" style="--h:${h};background:var(--acc)" title="${name}" data-n="${name}"></button>`
+  }).join('')
+  $('#swatches').querySelectorAll('.sw').forEach((b) => (b.onclick = async () => {
+    if (b.classList.contains('used')) return
+    cur.entry.swatch = b.dataset.n; delete cur.entry.custom_color
+    if (cur.item) cur.item = await data.updateRecipe(cur.item, { swatch: cur.entry.swatch, custom_color: null })
+    applyColour($('#recipe'), cur.entry); $('#colorBtn').click()
+  }))
+  $('#colorSheet').classList.add('on')
+}
+$('#wheel').oninput = async (ev) => {
+  cur.entry.custom_color = ev.target.value; applyColour($('#recipe'), cur.entry)
+  clearTimeout($('#wheel').t); $('#wheel').t = setTimeout(async () => { if (cur.item) cur.item = await data.updateRecipe(cur.item, { custom_color: cur.entry.custom_color }) }, 400)
+}
+
+// ---------- shopping list
+async function updBadge() { const n = (await data.shopItems()).filter((i) => !i.data.done).length; $('#badge').textContent = n; $('#badge').style.display = n ? 'grid' : 'none' }
+async function renderShop() {
+  const items = await data.shopItems()
+  const fam = data.family()
+  $('#shopWho').textContent = fam ? `shared with ${fam.name}` : ''
+  const row = (it) => `<div class="srow ${it.data.done ? 'done' : ''}"><button class="ck" data-id="${esc(it.id)}" aria-label="Done"></button>${it.data.icon ? `<svg class="ico" viewBox="0 0 64 64">${iu(it.data.icon)}</svg>` : ''}
+    <div class="nm"><b>${esc(it.data.name)}</b>${it.data.from ? `<small>${esc(Object.values(it.data.from).join(', '))}</small>` : ''}</div>${it.data.qty != null ? `<span class="qq">${esc(fmtQ(it.data.qty, it.data.unit))}</span>` : ''}<button class="rm" data-id="${esc(it.id)}" aria-label="Remove">✕</button></div>`
+  const todo = items.filter((i) => !i.data.done), got = items.filter((i) => i.data.done)
+  $('#shopList').innerHTML = !items.length ? '<div class="empty">Nothing here yet.<br>Tap + on a recipe, or type an item above.</div>'
+    : (todo.length ? `<div class="shead"><h3>To buy</h3><span class="muted">${todo.length}</span></div>${todo.map(row).join('')}` : '')
+    + (got.length ? `<div class="shead"><h3>In the basket</h3><button class="btn2" id="clearDone">Clear</button></div>${got.map(row).join('')}` : '')
+  $$('#shopList .ck').forEach((b) => (b.onclick = async () => { await data.toggleShop(items.find((i) => i.id === b.dataset.id)); renderShop(); updBadge() }))
+  $$('#shopList .rm').forEach((b) => (b.onclick = async () => { await data.removeShop(items.find((i) => i.id === b.dataset.id)); renderShop(); updBadge() }))
+  if ($('#clearDone')) $('#clearDone').onclick = async () => { for (const i of got) await data.removeShop(i); renderShop() }
+  updBadge()
+}
+$('#shopAdd').onclick = async () => { const v = $('#shopIn').value.trim(); if (!v) return; await data.addManual(v); $('#shopIn').value = ''; renderShop() }
+$('#shopIn').onkeydown = (e) => { if (e.key === 'Enter') $('#shopAdd').click() }
+
+// ---------- family & account
+async function renderFamily() {
+  const me = data.me
+  if (!me) return
+  $('#acctEmail').textContent = me.user.email
+  $('#acctQuota').textContent = me.quota ? `${me.quota.remaining} of ${me.quota.limit} new recipes left today` : ''
+  const fam = data.family()
+  if (!fam) {
+    $('#famBox').innerHTML = `<div class="card"><h3>Start a family</h3><p class="hint">Share recipes and one shopping list with the people you cook for.</p>
+      <div class="row2"><input class="field-in" id="famName" placeholder="Family name" maxlength="40"><button class="btn2" id="famCreate">Create</button></div></div>
+      <div class="card"><h3>Join a family</h3><p class="hint">Got an invite code? Type it here.</p>
+      <div class="row2"><input class="field-in" id="joinCode" placeholder="8-letter code" autocapitalize="characters" maxlength="10"><button class="btn2" id="famJoin">Join</button></div></div>`
+    $('#famCreate').onclick = () => familyAction(() => api('/v1/households', { method: 'POST', body: { name: $('#famName').value } }), 'Family created')
+    $('#famJoin').onclick = () => familyAction(() => api('/v1/households/join', { method: 'POST', body: { code: $('#joinCode').value } }), 'Welcome to the family')
+    return
+  }
+  const isOwner = fam.members.find((m) => m.id === me.user.id)?.role === 'owner'
+  $('#famBox').innerHTML = `<div class="card"><h3>${esc(fam.name)}</h3>
+    ${fam.members.map((m) => `<div class="member"><span>${esc(m.email)}${m.id === me.user.id ? ' (you)' : ''}</span><small>${m.role === 'owner' ? 'made it' : isOwner ? `<button class="btn2 rmMember" data-id="${esc(m.id)}">Remove</button>` : ''}</small></div>`).join('')}
+    <div id="inviteBox"></div>
+    <div class="row2"><button class="btn2" id="famInvite">Invite someone</button><button class="btn2" id="famLeave">Leave</button></div></div>`
+  $('#famInvite').onclick = async () => {
+    try { const inv = await api(`/v1/households/${fam.id}/invite`, { method: 'POST' }); $('#inviteBox').innerHTML = `<div class="invite">${esc(inv.code)}</div><p class="hint">Give this code to the person you want to add. It works for a week, up to ${inv.uses} people.</p>` } catch (e) { toast(e.message) }
+  }
+  $('#famLeave').onclick = () => { if (confirm(`Leave ${fam.name}? Its shared recipes and shopping list leave your phone.`)) familyAction(() => api(`/v1/households/${fam.id}/leave`, { method: 'POST' }), 'You left the family') }
+  $$('.rmMember').forEach((b) => (b.onclick = () => { if (confirm('Remove this person from the family?')) familyAction(() => api(`/v1/households/${fam.id}/members/${b.dataset.id}`, { method: 'DELETE' }), 'Removed') }))
+}
+async function familyAction(fn, ok) {
+  try { await fn(); await data.loadMe(); await data.moveShopToFamily(); await syncNow(); toast(ok); renderFamily() } catch (e) { toast(e.message) }
+}
+$('#signOut').onclick = () => { if (confirm('Sign out of Yum Yum on this phone?')) signOut() }
+$('#delAccount').onclick = async () => {
+  const confirmEmail = $('#delConfirm').value.trim()
+  if (!confirmEmail) return $('#delConfirm').focus()
+  if (!confirm('Delete your account for good? This cannot be undone.')) return
+  try { await api('/v1/account', { method: 'DELETE', body: { confirm: confirmEmail } }); await signOut(false); toast('Account deleted') } catch (e) { toast(e.message) }
+}
+
+// ---------- start
+async function startSignedIn() {
+  try { await data.loadMe() } catch (e) { if (e.code === 'signed_out') return signOut(false) }
+  if (!data.me) { show('signin', false); return }
+  stack = ['home']; show('home', false)
+  await data.moveShopToFamily() // repairs lists made before joining a family (idempotent)
+  syncNow().catch(() => {})
+}
+onSynced(async () => {
+  const on = $('.screen.on')?.id
+  if (on === 'home') renderHome(); if (on === 'saved') renderSaved(); if (on === 'shop') renderShop()
+  updBadge()
+})
+async function boot() {
+  document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${spriteHtml.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')}<defs>${EXTRA_SYMBOLS}</defs></svg>`)
+  if (Capacitor.isNativePlatform()) {
+    const { StatusBar } = await import('@capacitor/status-bar')
+    StatusBar.hide().catch(() => {}) // minimalist mode, always on: no clock, signal or battery over the app
+    const { App } = await import('@capacitor/app')
+    App.addListener('appStateChange', ({ isActive }) => { if (isActive) { StatusBar.hide().catch(() => {}); syncSoon(300) } })
+    App.addListener('backButton', () => { if (stack.length > 1) back(); else App.minimizeApp() })
+  }
+  applyTheme(); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', applyTheme)
+  const splash = runSplash()
+  const ready = (await signedIn()) ? data.loadMe({ online: false }).catch(() => null) : null
+  await splash
+  applyTheme()
+  if (await signedIn()) await startSignedIn(); else { stack = ['signin']; show('signin', false) }
+  await ready
+  setInterval(() => { if (!document.hidden) syncSoon(0) }, 60000)
+}
+boot()

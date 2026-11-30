@@ -18,6 +18,10 @@ export function loadConfig(env = process.env) {
     smtpUrl: env.SMTP_URL || '',
     mailFrom: env.MAIL_FROM || '',
     sessionDays: num(env.SESSION_DAYS, 180),
+    // the phone app's own origins (Capacitor). Browsers from any other site cannot call the API.
+    corsOrigins: (env.CORS_ORIGINS || 'capacitor://localhost,https://localhost,http://localhost').split(',').map((o) => o.trim()).filter(Boolean),
+    // DEVELOPMENT ONLY: print sign-in codes in the log instead of emailing them. Ignored when NODE_ENV=production.
+    devLoginLog: env.DEV_LOGIN_LOG === '1' && env.NODE_ENV !== 'production',
     globalDailyLimit: num(env.GLOBAL_DAILY_LIMIT, 150), // protects the shared free LLM quota
     cacheDays: num(env.CACHE_DAYS, 60),
     maxNoteChars: num(env.MAX_NOTE_CHARS, 6000),

@@ -4,3 +4,8 @@ data
 .env.*
 *.pid
 .playwright-mcp
+dist
+app/build
+app/build-log.txt
+*.ipa
+*.apk

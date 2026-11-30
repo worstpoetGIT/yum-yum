@@ -114,3 +114,18 @@ test('deleting the account removes private data, hands families on, and needs th
   assert.deepEqual(hs[0].members.map((m) => [m.email, m.role]), [['wife@example.com', 'owner']])
   await t.close()
 })
+
+test('only the phone app may call the API from a browser context (CORS)', async () => {
+  const t = await makeApp()
+  const pre = (origin) => t.app.inject({ method: 'OPTIONS', url: '/v1/me', headers: { origin, 'access-control-request-method': 'GET', 'access-control-request-headers': 'authorization' } })
+  assert.equal((await pre('capacitor://localhost')).headers['access-control-allow-origin'], 'capacitor://localhost')
+  assert.equal((await pre('https://localhost')).headers['access-control-allow-origin'], 'https://localhost')
+  assert.equal((await pre('https://evil.example')).headers['access-control-allow-origin'], undefined)
+  await t.close()
+})
+
+test('the developer sign-in shortcut can never switch on in production', async () => {
+  const { loadConfig } = await import('../src/config.js')
+  assert.equal(loadConfig({ DEV_LOGIN_LOG: '1' }).devLoginLog, true)
+  assert.equal(loadConfig({ DEV_LOGIN_LOG: '1', NODE_ENV: 'production' }).devLoginLog, false)
+})

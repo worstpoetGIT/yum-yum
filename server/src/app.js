@@ -1,5 +1,6 @@
 import Fastify from 'fastify'
 import rateLimit from '@fastify/rate-limit'
+import cors from '@fastify/cors'
 import { createAuth } from './auth.js'
 import { HttpError } from './errors.js'
 import { createHouseholds } from './households.js'
@@ -9,6 +10,7 @@ import { createSync } from './sync.js'
 export async function buildApp({ config, store, provider, fetchPage, mailer = null, logger = false }) {
   const app = Fastify({ logger, bodyLimit: 2 * 1024 * 1024, trustProxy: config.trustProxy })
   await app.register(rateLimit, { max: 120, timeWindow: '1 minute' })
+  await app.register(cors, { origin: (origin, cb) => cb(null, !origin || config.corsOrigins.includes(origin)), methods: ['GET', 'POST', 'PATCH', 'DELETE'], allowedHeaders: ['authorization', 'content-type'], maxAge: 86400 })
   const auth = createAuth({ store, mailer, config })
   const households = createHouseholds({ store })
   const sync = createSync({ store, households })

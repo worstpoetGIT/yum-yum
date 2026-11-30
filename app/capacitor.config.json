@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.worstpoetgit.yumyum",
+  "appName": "Yum Yum",
+  "webDir": "dist",
+  "backgroundColor": "#fdf6ea",
+  "ios": { "contentInset": "never", "scrollEnabled": false, "allowsLinkPreview": false, "webContentsDebuggingEnabled": false },
+  "android": { "webContentsDebuggingEnabled": false },
+  "plugins": { "NativeAudio": { "focus": false } }
+}
