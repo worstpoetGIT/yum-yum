@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { HttpError } from './errors.js'
 import { isEnglishNote, supportedCode, SUPPORTED } from './languages.js'
 import { linkInstruction, noteInstruction, repairInstruction, systemPrompt } from './prompt.js'
+import { computeNutrition, matchIngredients } from './nutrition.js'
 import { pickSwatch, validateRecipe } from './recipe.js'
 import { classifyUrl } from './urls.js'
 import { fetchPage as realFetchPage } from './web.js'
@@ -66,6 +67,8 @@ export function createPipeline({ store, provider, config, fetchPage = realFetchP
     try {
       let recipe = await extract(parts)
       recipe = forceEnglish ? { ...recipe, language_code: 'en', language_name: 'English' } : checkLanguage(recipe)
+      // nutrition from the USDA database: the model only picks which food each ingredient is
+      recipe = { ...recipe, nutrition: computeNutrition(recipe, await matchIngredients(provider, recipe)) }
       if (cacheKey) store.putCache(cacheKey, recipe)
       return { recipe, cached: false }
     } catch (e) {

@@ -17,13 +17,13 @@ export class GeminiProvider {
     this.configured = Boolean(key)
   }
 
-  async generate({ system, parts, history = [] }) {
+  async generate({ system, parts, history = [], schema = RESPONSE_SCHEMA }) {
     if (!this.configured) throw new HttpError(503, 'not_configured', 'The recipe reader is not switched on yet.')
     let last
     for (const model of this.models) {
       // free-tier per-minute limits and "high demand" spikes are short: wait once and retry the same model first
       for (let attempt = 0; attempt < 2; attempt++) {
-        try { return await this.callModel(model, { system, parts, history }) } catch (e) {
+        try { return await this.callModel(model, { system, parts, history, schema }) } catch (e) {
           last = e
           // overloaded / slow / retired / out of quota on this model: retry, then try the next one. Anything else is final.
           if (!(e instanceof HttpError) || !['busy', 'timeout', 'llm_unreachable', 'llm_error'].includes(e.code)) throw e
@@ -36,11 +36,11 @@ export class GeminiProvider {
     throw last
   }
 
-  async callModel(model, { system, parts, history }) {
+  async callModel(model, { system, parts, history, schema }) {
     const body = {
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts }, ...history],
-      generationConfig: { responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA, temperature: 0.3 },
+      generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.3 },
     }
     let res
     try {

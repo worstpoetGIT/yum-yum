@@ -35,8 +35,11 @@ export const RESPONSE_SCHEMA = {
           unit: { ...S, enum: UNITS },
           qty: N,
           estimated: { ...B, description: 'true when the source did not state this amount or ingredient' },
+          grams: { ...N, description: 'weight in grams of the qty above (for ml use the liquid density; for pcs the usual size of one piece times qty)' },
+          eaten_fraction: { ...N, description: '0 to 1: the share that is actually eaten. 1 for most things; deep-frying oil about 0.15; whole spices that are removed (bay leaf, cinnamon stick) about 0.2; soaking water 0' },
+          food_query: { ...S, description: 'plain English words to look this food up in the USDA FoodData Central database, e.g. "pigeon peas mature seeds raw", "onions raw", "chicken broiler thigh meat raw"' },
         },
-        required: ['key', 'name', 'unit', 'qty', 'estimated'],
+        required: ['key', 'name', 'unit', 'qty', 'estimated', 'grams', 'eaten_fraction', 'food_query'],
       },
     },
     steps: {
@@ -47,15 +50,10 @@ export const RESPONSE_SCHEMA = {
         required: ['title', 'text', 'covers'],
       },
     },
-    nutrition_per_serving: {
-      type: 'OBJECT',
-      properties: { kcal: N, protein_g: N, carbs_g: N, fat_g: N, fibre_g: N },
-      required: ['kcal', 'protein_g', 'carbs_g', 'fat_g', 'fibre_g'],
-    },
     swatch_preferences: { type: 'ARRAY', items: { ...S, enum: SWATCHES } },
     font_mood: { ...S, enum: FONT_MOODS },
   },
-  required: ['is_recipe', 'language_code', 'language_name', 'title', 'base_servings', 'servings_estimated', 'time_minutes', 'veg', 'category', 'cuisine', 'tags', 'source_actions', 'ingredients', 'steps', 'nutrition_per_serving', 'swatch_preferences', 'font_mood'],
+  required: ['is_recipe', 'language_code', 'language_name', 'title', 'base_servings', 'servings_estimated', 'time_minutes', 'veg', 'category', 'cuisine', 'tags', 'source_actions', 'ingredients', 'steps', 'swatch_preferences', 'font_mood'],
 }
 // the model writes fields in this order, so it lists every action BEFORE it writes the steps
 RESPONSE_SCHEMA.propertyOrdering = Object.keys(RESPONSE_SCHEMA.properties)
@@ -100,7 +98,11 @@ export function validateRecipe(raw) {
     if (VAGUE_NAME_RE.test(name.replace(/\(.*?\)/g, '').trim())) errors.push(`ingredient "${name}" is vague: list each spice in it as its own ingredient (bay leaf, cinnamon, cardamom, cloves...) with its own amount`)
     if (!UNITS.includes(g?.unit)) errors.push(`ingredient "${name}": unit must be one of ${UNITS.join(', ')}`)
     if (!(qty > 0 && qty <= 100000)) errors.push(`ingredient "${name}": qty must be a positive number`)
-    ingredients.push({ key, name, unit: g?.unit, qty: Math.round(qty * 100) / 100, estimated: g?.estimated === true })
+    const grams = num(g?.grams), eaten = num(g?.eaten_fraction)
+    if (!(grams >= 0 && grams <= 20000)) errors.push(`ingredient "${name}": grams must be the weight of the amount (0 to 20000)`)
+    if (!(eaten >= 0 && eaten <= 1)) errors.push(`ingredient "${name}": eaten_fraction must be between 0 and 1`)
+    ingredients.push({ key, name, unit: g?.unit, qty: Math.round(qty * 100) / 100, estimated: g?.estimated === true,
+      grams: Math.round(grams * 10) / 10, eaten_fraction: eaten, food_query: str(g?.food_query).slice(0, 80) })
   })
 
   const pcsKeys = new Set(ingredients.filter((g) => g.unit === 'pcs').map((g) => g.key))
@@ -131,10 +133,6 @@ export function validateRecipe(raw) {
   const missed = actions.map((_, i) => i + 1).filter((n) => !covered.has(n))
   if (actions.length && missed.length) errors.push(`these source actions are not in any step: ${missed.slice(0, 20).join(', ')}${missed.length > 20 ? '...' : ''}. Every action must appear in a step`)
 
-  const n = raw.nutrition_per_serving || {}
-  const nut = { kcal: num(n.kcal), protein_g: num(n.protein_g), carbs_g: num(n.carbs_g), fat_g: num(n.fat_g), fibre_g: num(n.fibre_g) }
-  if (!(nut.kcal >= 20 && nut.kcal <= 2500)) errors.push('nutrition kcal per serving looks wrong (20-2500)')
-  for (const k of ['protein_g', 'carbs_g', 'fat_g', 'fibre_g']) if (!(nut[k] >= 0 && nut[k] <= 400)) errors.push(`nutrition ${k} looks wrong`)
 
   const tags = Array.isArray(raw.tags) ? [...new Set(raw.tags.map((x) => str(x).toLowerCase()).filter(Boolean))].slice(0, 8) : []
   const swatch_preferences = Array.isArray(raw.swatch_preferences) ? raw.swatch_preferences.filter((x) => SWATCHES.includes(x)).slice(0, 3) : []
@@ -146,7 +144,6 @@ export function validateRecipe(raw) {
       title, language_code: str(raw.language_code).toLowerCase(), language_name: str(raw.language_name),
       base_servings: base, servings_estimated: raw.servings_estimated === true, time_minutes: Math.round(time), veg: raw.veg, category,
       cuisine: str(raw.cuisine), tags, ingredients, steps, action_count: actions.length,
-      nutrition_per_serving: nut, nutrition_estimated: true,
       swatch_preferences, font_mood: FONT_MOODS.includes(raw.font_mood) ? raw.font_mood : 'elegant',
     },
   }

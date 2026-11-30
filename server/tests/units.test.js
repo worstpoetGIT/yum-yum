@@ -62,7 +62,8 @@ test('a good answer passes and is cleaned', () => {
   const v = validateRecipe(goodRaw())
   assert.deepEqual(v.errors, [])
   assert.deepEqual(v.recipe.tags, ['egg', 'curry'])
-  assert.equal(v.recipe.nutrition_estimated, true)
+  assert.equal(v.recipe.ingredients[0].grams, 200)
+  assert.equal(v.recipe.ingredients[0].food_query, 'egg whole raw')
 })
 
 test('validation catches every rule the product depends on', () => {
@@ -77,7 +78,8 @@ test('validation catches every rule the product depends on', () => {
   bad((r) => { r.steps = [] }, /steps must not be empty/)
   bad((r) => { r.steps[0].text = 'Boil.' }, /too short/)
   bad((r) => { r.base_servings = 0 }, /base_servings/)
-  bad((r) => { r.nutrition_per_serving.kcal = 9000 }, /kcal/)
+  bad((r) => { r.ingredients[0].grams = -5 }, /grams must be/)
+  bad((r) => { r.ingredients[0].eaten_fraction = 2 }, /eaten_fraction/)
   bad((r) => { r.veg = 'no' }, /veg/)
   bad((r) => { r.steps[2].covers = [] }, /covers must list/)
   bad((r) => { r.steps.pop() }, /source actions are not in any step: 5/)

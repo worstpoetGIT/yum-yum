@@ -50,10 +50,17 @@ Errors: `{error: {code, message, ...}}`.
 ```
 npm install
 GEMINI_API_KEY=... npm start        # PORT 8090, DB ./data/yumyum.db
-npm test                            # 52 tests, no network, no key needed
+npm test                            # 58 tests, no network, no key needed
 ```
 Environment: `PORT HOST DB_PATH GEMINI_API_KEY GEMINI_MODELS CODE_SECRET SMTP_URL MAIL_FROM SESSION_DAYS USER_DAILY_LIMIT DEVICE_DAILY_LIMIT GLOBAL_DAILY_LIMIT CACHE_DAYS MAX_NOTE_CHARS LLM_TIMEOUT_MS TRUST_PROXY`.
 `GEMINI_MODELS` is a comma list tried in order (default `gemini-3.5-flash,gemini-3.6-flash,gemini-3.1-flash-lite`, all confirmed on a real key on 2026-11-29: about 30 s for a full recipe on 3.5-flash). When one is overloaded, slow or retired the next answers. Google retires models quickly (2.5-flash already refuses new keys), so re-check `GET /v1beta/models` when deploying.
 
+## Nutrition
+Calories and nutrients come from USDA FoodData Central (public domain), bundled as `nutrition/usda-foods.json` (8,146 foods, per 100 g).
+The model only weighs each ingredient (`grams`, `eaten_fraction` for frying oil, drained salt, removed whole spices) and picks the matching
+database food from a short list the server gives it; the server does the arithmetic. Each recipe gets `nutrition.per_serving`
+(one serving = one person = one "stomach"), `nutrition.total` for the whole pot, `coverage_pct` and the foods that were used.
+Shown: kcal, protein, carbs, fat, saturated fat, fibre, sugar, cholesterol, sodium, potassium, calcium, iron, vitamin A, vitamin C.
+
 ## Not built yet
-nutrition from a food database, robots.txt check for web pages, audio-only fallback.
+robots.txt check for web pages, audio-only fallback.
