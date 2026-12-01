@@ -348,7 +348,7 @@ async function drawRecipe() {
   const inList = await Promise.all(r.ingredients.map((g) => (cur.item ? data.inShop(rid, g.key) : false)))
   $('#ings').innerHTML = r.ingredients.map((g, i) => `<div class="ing"><svg class="d" viewBox="0 0 64 64">${sk(ingredientIcon(g.name))}</svg>
     <div class="txt"><button class="q ${g.estimated ? 'est' : ''}" data-k="${esc(g.key)}"><span>${esc(amountOf(g))}</span></button> ${esc(g.name)}</div>
-    <button class="plus ${inList[i] ? 'on' : ''}" data-k="${esc(g.key)}" aria-label="Add to shopping list">${inList[i] ? '✓' : '+'}</button></div>`).join('')
+    <button class="plus ${inList[i] ? 'on' : ''}" data-k="${esc(g.key)}" aria-label="Add to grocery list">${inList[i] ? '✓' : '+'}</button></div>`).join('')
   $$('#ings .plus').forEach((b) => (b.onclick = async () => { await addLines(r.ingredients.filter((g) => g.key === b.dataset.k)); drawRecipe() }))
   $$('#ings .q').forEach((b) => (b.onclick = () => editAmount(b)))
   $('#stepsList').innerHTML = r.steps.map((st) => `<li><div><b>${esc(st.title)}</b><p>${stepText(st.text)}</p></div></li>`).join('')
@@ -399,10 +399,10 @@ async function saveCurrent() {
   haptic('success'); toast('Saved'); drawDock(); renderHome()
 }
 async function addLines(lines) {
-  if (!cur.item) await saveCurrent() // the shopping list points at a saved recipe
+  if (!cur.item) await saveCurrent() // the grocery list points at a saved recipe
   const f = cur.entry.stomachs / cur.entry.recipe.base_servings
   const n = await data.addToShop(lines.map((g) => ({ key: g.key, name: g.name, unit: g.unit, qty: g.qty * f, icon: ingredientIcon(g.name) })), cur.entry.recipe.title, cur.item.id)
-  haptic(n ? 'success' : 'light'); toast(n ? `Added ${n} to the shopping list` : 'Updated for your stomachs'); updBadge()
+  haptic(n ? 'success' : 'light'); toast(n ? `Added ${n} to the grocery list` : 'Updated for your stomachs'); updBadge()
 }
 $('#addAll').onclick = async () => { await addLines(cur.entry.recipe.ingredients); drawRecipe() }
 
@@ -426,14 +426,24 @@ $('#wheel').oninput = async (ev) => {
   clearTimeout($('#wheel').t); $('#wheel').t = setTimeout(async () => { if (cur.item) cur.item = await data.updateRecipe(cur.item, { custom_color: cur.entry.custom_color }) }, 400)
 }
 
-// ---------- shopping list
+// ---------- grocery list (one per family: everyone sees, adds and ticks the same list)
 async function updBadge() { const n = (await data.shopItems()).filter((i) => !i.data.done).length; $('#badge').textContent = n; $('#badge').style.display = n ? 'grid' : 'none' }
 async function renderShop() {
   const items = await data.shopItems()
   const fam = data.family()
   $('#shopWho').textContent = fam ? `shared with ${fam.name}` : ''
+  $('#shopShare').hidden = Boolean(fam)
+  $('#shopShare').innerHTML = 'Just yours for now. <a href="#" id="toFamily">Start or join a family</a> and everyone in it sees, adds to and ticks this same list.'
+  if (!fam) $('#toFamily').onclick = (ev) => { ev.preventDefault(); stack = ['family']; show('family', false, 'tab') }
+  const sub = (d) => {
+    const bits = []
+    if (d.from) bits.push(`for ${Object.values(d.from).join(', ')}`)
+    if (fam && d.done && d.doneBy) bits.push(`got by ${d.doneBy}`)
+    else if (fam && d.by) bits.push(`added by ${d.by}`)
+    return bits.length ? `<small>${esc(bits.join(' · '))}</small>` : ''
+  }
   const row = (it) => `<div class="srow ${it.data.done ? 'done' : ''}"><button class="ck" data-id="${esc(it.id)}" aria-label="Done"></button>${it.data.icon ? `<svg class="d" viewBox="0 0 64 64">${sk(it.data.icon)}</svg>` : ''}
-    <div class="nm"><b>${esc(it.data.name)}</b>${it.data.from ? `<small>${esc(Object.values(it.data.from).join(', '))}</small>` : ''}</div>${it.data.qty != null ? `<span class="qq">${esc(fmtQ(it.data.qty, it.data.unit))}</span>` : ''}<button class="rm" data-id="${esc(it.id)}" aria-label="Remove">✕</button></div>`
+    <div class="nm"><b>${esc(it.data.name)}</b>${sub(it.data)}</div>${it.data.qty != null ? `<span class="qq">${esc(fmtQ(it.data.qty, it.data.unit))}</span>` : ''}<button class="rm" data-id="${esc(it.id)}" aria-label="Remove">✕</button></div>`
   const todo = items.filter((i) => !i.data.done), got = items.filter((i) => i.data.done)
   $('#shopList').innerHTML = !items.length ? '<div class="empty">Nothing here yet.<br>Tap + on a recipe, or type an item above.</div>'
     : (todo.length ? `<div class="shead"><h3>To buy</h3><span class="muted">${todo.length}</span></div>${todo.map(row).join('')}` : '')
@@ -454,7 +464,7 @@ async function renderFamily() {
   $('#acctQuota').textContent = me.quota ? `${me.quota.remaining} of ${me.quota.limit} new recipes left today` : ''
   const fam = data.family()
   if (!fam) {
-    $('#famBox').innerHTML = `<div class="card"><h3>Start a family</h3><p class="hint">Share recipes and one shopping list with the people you cook for.</p>
+    $('#famBox').innerHTML = `<div class="card"><h3>Start a family</h3><p class="hint">Share recipes and one grocery list with the people you cook for.</p>
       <div class="row2"><input class="field-in" id="famName" placeholder="Family name" maxlength="40"><button class="btn2" id="famCreate">Create</button></div></div>
       <div class="card"><h3>Join a family</h3><p class="hint">Got an invite code? Type it here.</p>
       <div class="row2"><input class="field-in" id="joinCode" placeholder="8-letter code" autocapitalize="characters" maxlength="10"><button class="btn2" id="famJoin">Join</button></div></div>`
@@ -464,14 +474,17 @@ async function renderFamily() {
     return
   }
   const isOwner = fam.members.find((m) => m.id === me.user.id)?.role === 'owner'
-  $('#famBox').innerHTML = `<div class="card"><h3>${esc(fam.name)}</h3>
+  const groc = await data.shopItems(), left = groc.filter((i) => !i.data.done).length
+  $('#famBox').innerHTML = `<button class="card famGroc" id="famGroc"><h3>Grocery list</h3><p class="hint" style="margin:2px 0 0">${left ? `${left} to buy` : 'Nothing to buy right now'} · everyone in ${esc(fam.name)} sees and ticks the same list</p></button>
+    <div class="card"><h3>${esc(fam.name)}</h3>
     ${fam.members.map((m) => `<div class="member"><span>${esc(m.email)}${m.id === me.user.id ? ' (you)' : ''}</span><small>${m.role === 'owner' ? 'made it' : isOwner ? `<button class="btn2 rmMember" data-id="${esc(m.id)}">Remove</button>` : ''}</small></div>`).join('')}
     <div id="inviteBox"></div>
     <div class="row2"><button class="btn2" id="famInvite">Invite someone</button><button class="btn2" id="famLeave">Leave</button></div></div>`
+  $('#famGroc').onclick = () => { stack = ['shop']; show('shop', false, 'tab') }
   $('#famInvite').onclick = async () => {
     try { const inv = await api(`/v1/households/${fam.id}/invite`, { method: 'POST' }); $('#inviteBox').innerHTML = `<div class="invite">${esc(inv.code)}</div><p class="hint">Give this code to the person you want to add. It works for a week, up to ${inv.uses} people.</p>` } catch (e) { toast(e.message) }
   }
-  $('#famLeave').onclick = () => { if (confirm(`Leave ${fam.name}? Its shared recipes and shopping list leave your phone.`)) familyAction(() => api(`/v1/households/${fam.id}/leave`, { method: 'POST' }), 'You left the family') }
+  $('#famLeave').onclick = () => { if (confirm(`Leave ${fam.name}? Its shared recipes and grocery list leave your phone.`)) familyAction(() => api(`/v1/households/${fam.id}/leave`, { method: 'POST' }), 'You left the family') }
   $$('.rmMember').forEach((b) => (b.onclick = () => { if (confirm('Remove this person from the family?')) familyAction(() => api(`/v1/households/${fam.id}/members/${b.dataset.id}`, { method: 'DELETE' }), 'Removed') }))
 }
 async function familyAction(fn, ok) {
@@ -493,6 +506,8 @@ async function startSignedIn() {
   await data.moveShopToFamily() // repairs lists made before joining a family (idempotent)
   syncNow().catch(() => {})
 }
+// the server ended this session (expired, signed out elsewhere, account deleted): back to sign-in, never stale screens
+window.addEventListener('yy-signed-out', () => { if ($('.screen.on')?.id !== 'signin') signOut(false) })
 onSynced(async () => {
   const on = $('.screen.on')?.id
   if (on === 'home') renderHome(); if (on === 'saved') renderSaved(); if (on === 'shop') renderShop()

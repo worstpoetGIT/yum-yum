@@ -71,7 +71,8 @@
 <!-- ================= SHOPPING ================= -->
 <section class="screen" id="shop">
   <div class="scroll">
-    <div class="top"><div class="brand">Shopping list</div><span class="muted" id="shopWho"></span></div>
+    <div class="top"><div class="brand">Grocery list</div><span class="muted" id="shopWho"></span></div>
+    <p class="hint" id="shopShare" hidden></p>
     <div class="addRow"><input id="shopIn" placeholder="Add an item" autocapitalize="sentences"><button id="shopAdd" aria-label="Add">+</button></div>
     <div id="shopList"></div>
   </div>
@@ -101,7 +102,7 @@
   <div class="tabs">
     <button class="tab on" data-go="home" aria-label="Home"><svg viewBox="0 0 24 24"><path class="ln" d="M3.6 11.2 12 3.8l8.4 7.3M5.6 9.6V20h4.6v-5.6h3.6V20h4.6V9.6"/></svg></button>
     <button class="tab" data-go="saved" aria-label="Recipes"><svg viewBox="0 0 24 24"><path class="ln" d="M5.5 3.5h13v17h-13zM8.6 8h6.8M8.6 11.5h6.8M8.6 15h4.4"/></svg></button>
-    <button class="tab" data-go="shop" aria-label="Shopping list"><svg viewBox="0 0 24 24"><path class="ln" d="M5 8.2h14l-1.2 12.3H6.2zM9 10.5V7a3 3 0 0 1 6 0v3.5"/></svg><i class="badge" id="badge">0</i></button>
+    <button class="tab" data-go="shop" aria-label="Grocery list"><svg viewBox="0 0 24 24"><path class="ln" d="M5 8.2h14l-1.2 12.3H6.2zM9 10.5V7a3 3 0 0 1 6 0v3.5"/></svg><i class="badge" id="badge">0</i></button>
     <button class="tab" data-go="family" aria-label="Family"><svg viewBox="0 0 24 24"><path class="ln" d="M9 11.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6ZM3.4 20c.3-3.6 2.6-5.8 5.6-5.8s5.3 2.2 5.6 5.8M16.6 11a2.5 2.5 0 1 0 0-5M17.6 14.4c1.8.5 2.9 2.4 3 5.6"/></svg></button>
   </div>
 </nav>
@@ -165,7 +166,7 @@
       <svg class="hero-ic d" id="heroIc" viewBox="0 0 200 200"></svg>
     </div>
     <div class="servRow"><h3>Ingredients</h3><button class="servPill" id="servPill"></button></div>
-    <div class="acts"><button class="btn-add" id="addAll"><svg viewBox="0 0 24 24"><path class="ln" d="M12 5v14M5 12h14"/></svg>Add all to the shopping list</button></div>
+    <div class="acts"><button class="btn-add" id="addAll"><svg viewBox="0 0 24 24"><path class="ln" d="M12 5v14M5 12h14"/></svg>Add all to the grocery list</button></div>
     <div class="ings" id="ings"></div>
     <p class="hint">Tap an amount to change it. ≈ means estimated: the source never said.</p>
     <div class="nutri" id="nutri"></div>

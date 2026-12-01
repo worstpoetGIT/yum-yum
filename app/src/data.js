@@ -19,6 +19,8 @@ export const myScope = () => `u:${me.user.id}`
 /** The shopping list lives in the family when there is one, so everyone at home sees it. */
 export const shopScope = () => me?.households?.[0]?.scope || myScope()
 export const family = () => me?.households?.[0] || null
+/** A short name for the signed-in person, shown on grocery items they add or tick (the part of the email before @). */
+export const myName = () => String(me?.user?.email || '').split('@')[0] || 'someone'
 
 async function write(scope, kind, id, data, deleted = false) {
   const item = { scope, id, kind, data: deleted ? null : data, updated_at: now(), deleted: deleted ? 1 : 0, dirty: 1 }
@@ -64,6 +66,7 @@ export async function addToShop(lines, recipeTitle, recipeId) {
       key, name: g.name.split('(')[0].split(',')[0].trim(), unit: g.unit, icon: g.icon,
       qty: Object.values(src).reduce((a, b) => a + b, 0), src,
       from: { ...(existing?.data.from || {}), [recipeId]: recipeTitle }, done: false,
+      by: existing?.data.by || myName(),
     }
     if (!existing || existing.data.src?.[`${recipeId}|${g.key}`] == null) added++
     const item = await write(shopScope(), 'shop_item', existing?.id || uuid(), data)
@@ -80,9 +83,9 @@ export async function moveShopToFamily() {
   return mine.length
 }
 export async function addManual(name) {
-  return write(shopScope(), 'shop_item', uuid(), { key: `m|${name.toLowerCase()}`, name, manual: true, done: false })
+  return write(shopScope(), 'shop_item', uuid(), { key: `m|${name.toLowerCase()}`, name, manual: true, done: false, by: myName() })
 }
-export const toggleShop = (item) => write(item.scope, 'shop_item', item.id, { ...item.data, done: !item.data.done })
+export const toggleShop = (item) => write(item.scope, 'shop_item', item.id, { ...item.data, done: !item.data.done, doneBy: item.data.done ? null : myName() })
 export const removeShop = (item) => write(item.scope, 'shop_item', item.id, null, true)
 export async function inShop(recipeId, key) {
   return (await shopItems()).some((i) => Object.keys(i.data.src || {}).some((k) => k === `${recipeId}|${key}`))

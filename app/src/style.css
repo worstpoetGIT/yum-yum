@@ -121,6 +121,7 @@ textarea.note{width:100%;min-height:260px;border-radius:24px;border:1.2px solid 
 .card .row2{display:flex;gap:10px;margin-top:12px;align-items:center}
 .card .row2 .field-in{height:46px;font-size:17px}
 .card .row2 .btn2{flex:none}
+.famGroc{display:block;width:100%;text-align:left}
 .member{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--hair);font-size:16px;word-break:break-all}
 .member small{color:var(--muted);word-break:normal}
 .invite{font:600 30px/1.1 ui-monospace,monospace;letter-spacing:.12em;text-align:center;border:1.2px dashed var(--line);border-radius:18px;padding:14px;margin:12px 0 6px}

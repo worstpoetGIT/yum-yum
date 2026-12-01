@@ -3,6 +3,9 @@ import { clearToken, getToken } from './session.js'
 
 export const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
 
+/** Fired when the server says this session is no longer valid, so the app can go to sign-in instead of showing stale data. */
+const signedOut = () => window.dispatchEvent(new Event('yy-signed-out'))
+
 export class ApiError extends Error {
   constructor(code, message, extra = {}) { super(message); this.code = code; this.extra = extra }
 }
@@ -25,7 +28,7 @@ export async function api(path, { method = 'GET', body, auth = true, timeoutMs =
   try { data = await res.json() } catch {}
   if (!res.ok) {
     const e = data?.error || {}
-    if (res.status === 401) await clearToken()
+    if (res.status === 401) { await clearToken(); signedOut() }
     throw new ApiError(e.code || 'error', e.message || 'Something went wrong. Try again.', e)
   }
   return data
@@ -51,7 +54,7 @@ export async function uploadVideo(file, { used = [], onProgress = () => {} } = {
       try { data = JSON.parse(x.responseText) } catch {}
       if (x.status >= 200 && x.status < 300) return resolve(data)
       const e = data?.error || {}
-      if (x.status === 401) await clearToken()
+      if (x.status === 401) { await clearToken(); signedOut() }
       reject(new ApiError(e.code || 'error', e.message || (x.status === 413 ? 'That video is too big.' : 'Something went wrong. Try again.'), e))
     }
     x.onerror = () => reject(new ApiError('offline', 'The video could not be sent. Check your connection and try again.'))
