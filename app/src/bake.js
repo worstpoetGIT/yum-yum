@@ -133,14 +133,21 @@ function drawing(inner, box, px, el, filter = 'rough') {
   }), pad: [x - w * PAD, y - h * PAD, w * (1 + 2 * PAD), h * (1 + 2 * PAD)] }
 }
 
+const seenD = new WeakSet()
+const sizeWatch = new ResizeObserver((list) => { for (const e of list) if (e.contentRect.width > (e.target._bpx || 0) + 1) bakeD(e.target) })
 /** Swaps an <svg class="d"> for its baked picture (keeps the original inside, for rebaking after a theme change). */
 function bakeD(svg) {
   if (svg.closest('#splash')) return
   const inner = svg.dataset.src ?? svg.innerHTML
   if (!svg.dataset.src) svg.dataset.src = inner
   const vb = (svg.getAttribute('viewBox') || '0 0 64 64').split(/[\s,]+/).map(Number)
-  // its size on screen; a hidden one (on a screen not shown yet) goes by its CSS width, or data-px
-  const px = svg.getBoundingClientRect().width || parseFloat(getComputedStyle(svg).width) || +svg.dataset.px || 72
+  // its size on screen. A hidden one (on a screen not shown yet) goes by its CSS width only when that is in pixels
+  // ("46%" is not 46 pixels: that baked the recipe page's dish at a quarter size), else data-px. When it later shows
+  // bigger than it was baked, the ResizeObserver below bakes it again, sharp.
+  const cw = getComputedStyle(svg).width
+  const px = Math.max(svg.getBoundingClientRect().width, cw.endsWith('px') ? parseFloat(cw) : 0, +svg.dataset.px || 0) || 72
+  svg._bpx = Math.max(16, Math.ceil(px / 16) * 16)
+  if (!seenD.has(svg)) { seenD.add(svg); sizeWatch.observe(svg) }
   const d = drawing(inner, vb, px, svg.firstElementChild || svg)
   const put = (url) => {
     if (svg.dataset.key === d.key && svg.classList.contains('baked')) return

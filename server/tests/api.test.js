@@ -315,3 +315,24 @@ test('a read survives the phone locking: the same rid never reads twice, and its
   assert.equal((await t.app.inject({ method: 'GET', url: '/v1/recipe/job/rid-12345678', headers: H('other-person') })).statusCode, 404)
   await t.close()
 })
+
+test('an edited recipe gets its nutrition again: matched foods reused, new ones matched, nothing charged', async () => {
+  const p = new FakeProvider(goodRaw())
+  const t = await makeApp({ provider: p })
+  const first = (await t.app.inject({ method: 'POST', url: '/v1/recipe/note', headers: H(), payload: { text: 'Egg curry: boil 4 eggs, fry onions, add turmeric and chilli, simmer ten minutes.' } })).json()
+  const before = t.store.remaining(uid(), 50)
+  const r = first.recipe
+  const ings = r.ingredients.map((g) => ({ key: g.key, name: g.name, grams: g.key === 'egg' ? g.grams * 2 : g.grams, eaten_fraction: g.eaten_fraction }))
+  const matched = r.nutrition.matched.map((m) => ({ ...m, name: r.ingredients.find((g) => g.key === m.key).name }))
+  const calls = p.matchCalls.length
+  const res = await t.app.inject({ method: 'POST', url: '/v1/recipe/nutrition', headers: H(), payload: { base_servings: r.base_servings, ingredients: ings, matched } })
+  assert.equal(res.statusCode, 200, res.body)
+  assert.equal(p.matchCalls.length, calls) // nothing new: no model call
+  assert.ok(res.json().nutrition.per_serving.kcal > r.nutrition.per_serving.kcal) // twice the eggs
+  const more = await t.app.inject({ method: 'POST', url: '/v1/recipe/nutrition', headers: H(), payload: { base_servings: r.base_servings, ingredients: [...ings, { key: 'butter', name: 'Butter', grams: 20 }], matched } })
+  assert.equal(more.statusCode, 200)
+  assert.equal(p.matchCalls.length, calls + 1) // only the new one asked about
+  assert.equal(t.store.remaining(uid(), 50), before)
+  assert.equal((await t.app.inject({ method: 'POST', url: '/v1/recipe/nutrition', payload: { base_servings: 2, ingredients: [] } })).statusCode, 401)
+  await t.close()
+})

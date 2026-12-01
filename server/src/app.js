@@ -11,6 +11,7 @@ import { createAuth } from './auth.js'
 import { HttpError } from './errors.js'
 import { createHouseholds } from './households.js'
 import { createPipeline } from './pipeline.js'
+import { computeNutrition, loadFoods, matchIngredients } from './nutrition.js'
 import { createSync } from './sync.js'
 
 export async function buildApp({ config, store, provider, fetchPage, igFetch, mailer = null, logger = false }) {
@@ -118,6 +119,25 @@ export async function buildApp({ config, store, provider, fetchPage, igFetch, ma
         fs.promises.unlink(path).catch(() => {})
       }
     })
+  })
+
+  // nutrition again for a recipe the person edited: foods already matched are reused by id (no model call); only new or
+  // renamed ingredients are matched. Doesn't use up a recipe.
+  const ingItem = { type: 'object', properties: { key: { type: 'string', maxLength: 40 }, name: { type: 'string', maxLength: 120 }, grams: { type: 'number', minimum: 0, maximum: 100000 }, eaten_fraction: { type: 'number', minimum: 0, maximum: 1 } }, required: ['key', 'name'] }
+  app.post('/v1/recipe/nutrition', {
+    config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+    schema: body({ base_servings: { type: 'number', minimum: 0.5, maximum: 100 }, ingredients: { type: 'array', maxItems: 80, items: ingItem }, matched: { type: 'array', maxItems: 80, items: { type: 'object', properties: { key: { type: 'string', maxLength: 40 }, fdc_id: { type: 'number' }, name: { type: 'string', maxLength: 120 } } } } }, ['base_servings', 'ingredients']),
+  }, async (req) => {
+    user(req)
+    const ings = req.body.ingredients.map((g) => ({ ...g, food_query: g.name }))
+    const foods = loadFoods(), matches = new Map(), fresh = []
+    for (const g of ings) {
+      const m = (req.body.matched || []).find((x) => x.key === g.key && (!x.name || x.name === g.name))
+      const f = m && foods.byId.get(m.fdc_id)
+      if (f) matches.set(g.key, f); else fresh.push(g)
+    }
+    if (fresh.length) for (const [k, f] of await matchIngredients(provider, { ingredients: fresh })) matches.set(k, f)
+    return { nutrition: computeNutrition({ ingredients: ings, base_servings: req.body.base_servings }, matches) }
   })
 
   // ---- families

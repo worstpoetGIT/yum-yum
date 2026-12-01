@@ -379,7 +379,7 @@ function stepText(text) {
     return `<strong>${esc(String(amount))}${named ? '' : ' ' + esc(name)}</strong>`
   })
 }
-async function openRecipe() {
+async function openRecipe(how) {
   const e = cur.entry, r = e.recipe
   applyColour($('#recipe'), e)
   $('#rTitle').textContent = r.title; $('#rTitle').style.fontFamily = fontFor(r)
@@ -389,7 +389,7 @@ async function openRecipe() {
   $('#crumbTxt').textContent = [r.cuisine, r.category].filter(Boolean).join(' • ')
   $('#timePill').innerHTML = `<svg viewBox="0 0 24 24"><circle class="ln" cx="12" cy="12" r="8.5"/><path class="ln" d="M12 7.5V12l3 2"/></svg>${fmtTime(r.time_minutes)}`
   $('#heroIc').innerHTML = cover(r)
-  await drawRecipe(); show('recipe'); $('#recipe .scroll').scrollTop = 0
+  await drawRecipe(); if (how === 'back') show('recipe', false, 'back'); else { show('recipe'); $('#recipe .scroll').scrollTop = 0 }
 }
 async function drawRecipe() {
   const e = cur.entry, r = e.recipe, rid = cur.item?.id || 'new'
@@ -408,6 +408,79 @@ async function drawRecipe() {
   $('#recipeFoot').innerHTML = `${src}${how}${r.language_code === 'zxx' ? 'No speech in the video: read from what was shown on screen.' : `Detected language: ${esc(r.language_name)}.`}`
   drawDock()
 }
+// ---------- edit a saved recipe (any: read from a link, a video or a note)
+const UNITS = ['g', 'ml', 'tsp', 'tbsp', 'pcs']
+const TOK = /\{([a-z][a-z0-9_]*)\}/g
+let editing = null // { orig: recipe }
+function growTA(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px' }
+function ingRow(g = {}) {
+  return `<div class="erow" data-k="${esc(g.key || '')}"><input class="ein eq" inputmode="decimal" value="${g.qty != null ? esc(String(+(+g.qty).toFixed(2))) : ''}" placeholder="2" aria-label="Amount">
+    <select class="ein eu" aria-label="Unit">${UNITS.map((u) => `<option ${u === (g.unit || 'g') ? 'selected' : ''}>${u}</option>`).join('')}</select>
+    <input class="ein en" value="${esc(g.name || '')}" placeholder="Ingredient" aria-label="Ingredient"><button class="ex" aria-label="Remove">×</button></div>`
+}
+function stepRow(st = {}, r) {
+  // {key} tokens show as [Ingredient name]: readable, and turned back into amounts on save
+  const text = String(st.text || '').replace(TOK, (m, k) => { const g = r.ingredients.find((x) => x.key === k); return g ? `[${g.name}]` : '' })
+  return `<li><div class="sb"><input class="ein st" value="${esc(st.title || '')}" placeholder="Step title"><textarea class="ein sx" rows="2" placeholder="What to do">${esc(text)}</textarea></div><button class="ex" aria-label="Remove">×</button></li>`
+}
+function bindEdit() {
+  $$('#edit .ex').forEach((x) => (x.onclick = () => { haptic(); x.closest('.erow, li').remove() }))
+  $$('#edit textarea').forEach((t) => { growTA(t); t.oninput = () => growTA(t) })
+}
+function openEdit() {
+  const r = cur.entry.recipe
+  editing = { orig: r }
+  $('#eTitle').value = r.title
+  $('#eServ').value = r.base_servings; $('#eTime').value = r.time_minutes || ''
+  $('#eIngs').innerHTML = r.ingredients.map((g) => ingRow(g)).join('')
+  $('#eSteps').innerHTML = r.steps.map((st) => stepRow(st, r)).join('')
+  show('edit'); bindEdit()
+}
+$('#eAddIng').onclick = () => { $('#eIngs').insertAdjacentHTML('beforeend', ingRow()); bindEdit(); $('#eIngs .erow:last-child .eq').focus() }
+$('#eAddStep').onclick = () => { $('#eSteps').insertAdjacentHTML('beforeend', stepRow({}, editing.orig)); bindEdit(); $('#eSteps li:last-child .st').focus() }
+/** Grams for an edited line, for nutrition: scaled from what the reader worked out when only the amount changed. */
+function gramsOf(old, qty, unit) {
+  if (old && old.unit === unit && old.qty > 0 && old.grams > 0) return old.grams * qty / old.qty
+  return unit === 'g' || unit === 'ml' ? qty : unit === 'tsp' ? qty * 4 : unit === 'tbsp' ? qty * 12 : qty * 50
+}
+$('#eSave').onclick = async () => {
+  const o = editing.orig
+  const title = $('#eTitle').value.trim()
+  if (!title) return toast('Give it a name')
+  const used = new Set()
+  const keyFor = (name) => { let k = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24); if (!/^[a-z]/.test(k)) k = 'i_' + k; let n = k, i = 2; while (used.has(n) || o.ingredients.some((g) => g.key === n)) n = `${k}_${i++}`; return n }
+  const ings = []
+  for (const row of $$('#eIngs .erow')) {
+    const name = row.querySelector('.en').value.trim(), qty = parseFloat(row.querySelector('.eq').value.replace(',', '.')), unit = row.querySelector('.eu').value
+    if (!name) continue
+    if (!(qty > 0)) return toast(`How much ${name}?`)
+    const old = o.ingredients.find((g) => g.key === row.dataset.k)
+    const key = old ? old.key : keyFor(name)
+    used.add(key)
+    const same = old && old.qty === qty && old.unit === unit && old.name === name
+    ings.push({ ...(old || {}), key, name, qty, unit, grams: Math.round(gramsOf(old, qty, unit) * 10) / 10, estimated: same ? old.estimated : false, eaten_fraction: old?.eaten_fraction ?? 1, food_query: old && old.name === name ? old.food_query : name })
+  }
+  if (!ings.length) return toast('Add at least one ingredient')
+  // [Name] back to {key}: by the ingredient's name now, or what it was called before
+  const byName = (n) => { const l = n.trim().toLowerCase(); return ings.find((g) => g.name.toLowerCase() === l) || ings.find((g) => o.ingredients.find((x) => x.key === g.key)?.name.toLowerCase() === l) }
+  const steps = $$('#eSteps li').map((li) => ({ title: li.querySelector('.st').value.trim(), text: li.querySelector('.sx').value.trim() }))
+    .filter((st) => st.text).map((st, i) => ({ ...(o.steps[i] || {}), title: st.title || `Step ${i + 1}`, text: st.text.replace(/\[([^\]]+)\]/g, (m, n) => { const g = byName(n); return g ? `{${g.key}}` : n }) }))
+  if (!steps.length) return toast('Add at least one step')
+  const base = parseFloat($('#eServ').value) || o.base_servings
+  const recipe = { ...o, title, base_servings: base, time_minutes: parseInt($('#eTime').value, 10) || o.time_minutes, ingredients: ings, steps, edited: true }
+  $('#eSave').disabled = true
+  try {
+    const matched = (o.nutrition?.matched || []).map((m) => ({ ...m, name: o.ingredients.find((g) => g.key === m.key)?.name }))
+    const n = await api('/v1/recipe/nutrition', { method: 'POST', timeoutMs: 60000, body: { base_servings: base, ingredients: ings.map(({ key, name, grams, eaten_fraction }) => ({ key, name, grams, eaten_fraction })), matched } })
+    recipe.nutrition = n.nutrition
+  } catch { toast('Saved. Nutrition updates next time you edit online.') }
+  cur.entry = { ...cur.entry, recipe, overrides: {} }
+  cur.item = await data.updateRecipe(cur.item, { recipe, overrides: {} })
+  $('#eSave').disabled = false
+  haptic('success')
+  stack.pop(); openRecipe('back')
+}
+
 function editAmount(b) {
   if (b.classList.contains('edit')) return
   const old = b.textContent.trim()
@@ -440,7 +513,8 @@ function drawDock() {
   const fam = data.family()
   if (!cur.item) { $('#recipeDock').innerHTML = '<button class="cta" id="saveRecipe">Save recipe</button>'; $('#saveRecipe').onclick = saveCurrent; return }
   const shared = cur.item.scope.startsWith('h:')
-  $('#recipeDock').innerHTML = `${fam && !shared ? '<button class="cta" id="shareFam">Share with family</button>' : `<span class="cta ghost">${shared ? 'In your family' : 'Saved'} ✓</span>`}<button class="btn2" id="delRecipe">Delete</button>`
+  $('#recipeDock').innerHTML = `${fam && !shared ? '<button class="cta" id="shareFam">Share with family</button>' : `<span class="cta ghost">${shared ? 'In your family' : 'Saved'} ✓</span>`}<button class="btn2" id="editRecipe">Edit</button><button class="btn2" id="delRecipe">Delete</button>`
+  $('#editRecipe').onclick = () => { haptic(); openEdit() }
   if ($('#shareFam')) $('#shareFam').onclick = async () => { cur.item = await data.shareRecipe(cur.item); toast(`Shared with ${fam.name}`); drawDock() }
   $('#delRecipe').onclick = async () => { if (!confirm('Delete this recipe?')) return; haptic('medium'); await data.deleteRecipe(cur.item); toast('Deleted'); stack = ['saved']; show('saved', false, 'back') }
 }

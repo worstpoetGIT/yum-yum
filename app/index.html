@@ -177,6 +177,23 @@
   <div class="dock" id="recipeDock"><button class="cta" id="saveRecipe">Save recipe</button></div>
 </section>
 
+<!-- ================= EDIT A SAVED RECIPE ================= -->
+<section class="screen" id="edit">
+  <div class="scroll">
+    <div class="top"><button class="back" data-back aria-label="Cancel"><svg viewBox="0 0 30 20"><path class="ln" d="M8.5 4.5C6.5 6.6 4.8 8.4 3 10.2C4.9 12 6.8 13.7 8.7 15.8M3.2 10.2C11 9.8 19.5 9.9 27.5 10.6"/></svg></button><span class="muted">Edit recipe</span><span style="width:42px"></span></div>
+    <textarea class="ein etitle" id="eTitle" rows="1" maxlength="120" placeholder="Name of the dish"></textarea>
+    <div class="enums"><label>Feeds <input class="ein" id="eServ" type="number" inputmode="decimal" min="0.5" step="0.5"></label><label>Minutes <input class="ein" id="eTime" type="number" inputmode="numeric" min="1"></label></div>
+    <h3 class="eh">Ingredients</h3>
+    <div id="eIngs"></div>
+    <button class="btn-add" id="eAddIng"><svg viewBox="0 0 24 24"><path class="ln" d="M12 5v14M5 12h14"/></svg>Add an ingredient</button>
+    <h3 class="eh">Steps</h3>
+    <p class="hint" style="margin-top:0">[Brackets] are ingredient amounts: they change with the stomachs.</p>
+    <ol class="esteps" id="eSteps"></ol>
+    <button class="btn-add" id="eAddStep"><svg viewBox="0 0 24 24"><path class="ln" d="M12 5v14M5 12h14"/></svg>Add a step</button>
+  </div>
+  <div class="dock"><button class="cta" id="eSave">Save changes</button></div>
+</section>
+
 <div id="toast"></div>
 <div class="sheet" id="colorSheet"><div class="sheetIn">
   <div class="grab"></div><h3>Recipe colour</h3>

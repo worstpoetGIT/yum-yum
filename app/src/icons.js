@@ -8,6 +8,16 @@ const bowl = (band = '#7d9bc4') => `<path d="M14 92C14 148 52 176 100 176C148 17
 
 /** Extra drawings the real app needs on top of the preview's sprite. */
 export const EXTRA_SYMBOLS = `
+<symbol id="i-corn" viewBox="0 0 64 64"><g ${G}><path d="M32 6C42 6 46 18 46 32C46 46 40 58 32 58C24 58 18 46 18 32C18 18 22 6 32 6Z" fill="#f2c230"/><path d="M24 16H40M21 26H43M20 36H44M22 46H42M32 8V56" fill="none" opacity=".5"/><path d="M18 40C10 44 10 56 22 60C20 52 24 46 30 44M46 40C54 44 54 56 42 60C44 52 40 46 34 44" fill="#5fa04e"/></g></symbol>
+<symbol id="i-cheese" viewBox="0 0 64 64"><g ${G}><path d="M6 44L44 18L58 30V48L6 48Z" fill="#f2c230"/><path d="M6 44H58" fill="none"/><circle cx="24" cy="42" r="3" fill="#fffaf0"/><circle cx="40" cy="36" r="2.5" fill="#fffaf0"/><circle cx="50" cy="42" r="2" fill="#fffaf0"/></g></symbol>
+<symbol id="i-bread" viewBox="0 0 64 64"><g ${G}><path d="M12 54V28C4 26 4 10 18 10H46C60 10 60 26 52 28V54Z" fill="#e9b45a"/><path d="M17 50V26C11 24 11 15 19 15H45C53 15 53 24 47 26V50Z" fill="#fbf3df"/></g></symbol>
+<symbol id="d-burger" viewBox="0 0 200 200"><g ${S3}><ellipse cx="100" cy="176" rx="84" ry="9" fill="#000" opacity=".13" stroke="none"/><ellipse cx="100" cy="152" rx="90" ry="24" fill="#fff"/><ellipse cx="100" cy="152" rx="72" ry="16" fill="#fbfaf8" stroke="#7d9bc4"/><path d="M44 128H156C156 146 140 150 100 150C60 150 44 146 44 128Z" fill="#e9b45a"/><rect x="40" y="110" width="120" height="20" rx="9" fill="#5a3420"/><path d="M44 112L60 124L74 112L90 126L104 112L120 124L134 112L150 124L158 112Z" fill="#f2c230"/><rect x="46" y="102" width="108" height="9" rx="3" fill="#d9452b"/><path d="M38 102C46 92 54 108 64 98C74 90 82 106 94 98C104 90 112 106 124 98C134 90 144 106 162 100L160 106H40Z" fill="#5fa04e"/><path d="M40 98C40 54 160 54 160 98Z" fill="#e9b45a"/><g fill="#fffaf0" stroke-width="1.6"><ellipse cx="78" cy="72" rx="4" ry="2" transform="rotate(-20 78 72)"/><ellipse cx="100" cy="66" rx="4" ry="2"/><ellipse cx="122" cy="74" rx="4" ry="2" transform="rotate(20 122 74)"/><ellipse cx="92" cy="84" rx="4" ry="2" transform="rotate(10 92 84)"/><ellipse cx="114" cy="86" rx="4" ry="2" transform="rotate(-10 114 86)"/></g></g></symbol>
+<symbol id="d-pizza" viewBox="0 0 200 200"><g ${S3}><ellipse cx="100" cy="166" rx="86" ry="10" fill="#000" opacity=".13" stroke="none"/><ellipse cx="100" cy="122" rx="88" ry="44" fill="#e9b45a"/><ellipse cx="100" cy="120" rx="74" ry="35" fill="#d9452b"/><g fill="#f6d27a" stroke="none"><ellipse cx="76" cy="112" rx="14" ry="7"/><ellipse cx="118" cy="104" rx="16" ry="7"/><ellipse cx="128" cy="130" rx="14" ry="7"/><ellipse cx="88" cy="134" rx="15" ry="7"/></g><g fill="#5fa04e" stroke-width="2"><path d="M60 122a6 4 0 1 0 12 0a6 4 0 1 0-12 0Z"/><path d="M104 120a6 4 0 1 0 12 0a6 4 0 1 0-12 0Z"/><path d="M134 112a6 4 0 1 0 12 0a6 4 0 1 0-12 0Z"/></g><g fill="#2b2522" stroke="none"><circle cx="96" cy="102" r="3"/><circle cx="142" cy="128" r="3"/><circle cx="70" cy="138" r="3"/><circle cx="112" cy="140" r="3"/></g><path d="M100 120L100 86M100 120L166 128M100 120L48 146" fill="none" stroke-width="2.4" opacity=".7"/></g></symbol>
+<symbol id="d-wrap" viewBox="0 0 200 200"><g ${S3}><ellipse cx="100" cy="176" rx="84" ry="9" fill="#000" opacity=".13" stroke="none"/><ellipse cx="100" cy="152" rx="90" ry="24" fill="#fff"/><ellipse cx="100" cy="152" rx="72" ry="16" fill="#fbfaf8" stroke="#7d9bc4"/><g transform="rotate(-12 90 120)"><rect x="34" y="100" width="112" height="40" rx="20" fill="#f6e6c2"/><path d="M60 104L66 136M84 102L90 138M108 102L114 138" fill="none" stroke="var(--ink)" stroke-width="2.6" opacity=".4"/><ellipse cx="146" cy="120" rx="13" ry="20" fill="#fbf3df"/><ellipse cx="146" cy="120" rx="8" ry="13" fill="#5fa04e"/><circle cx="144" cy="114" r="3" fill="#d9452b" stroke-width="1.6"/><circle cx="148" cy="126" r="3" fill="#f2c230" stroke-width="1.6"/></g><g transform="rotate(14 120 96)"><rect x="70" y="76" width="104" height="36" rx="18" fill="#f6e6c2"/><path d="M96 80L101 108M120 78L125 110M144 78L149 110" fill="none" stroke="var(--ink)" stroke-width="2.6" opacity=".4"/><ellipse cx="174" cy="94" rx="12" ry="18" fill="#fbf3df"/><ellipse cx="174" cy="94" rx="7" ry="12" fill="#5fa04e"/><circle cx="172" cy="90" r="3" fill="#d9452b" stroke-width="1.6"/></g></g></symbol>
+<symbol id="d-roti" viewBox="0 0 200 200"><g ${S3}><ellipse cx="100" cy="176" rx="84" ry="9" fill="#000" opacity=".13" stroke="none"/><ellipse cx="100" cy="152" rx="90" ry="24" fill="#fff"/><ellipse cx="100" cy="152" rx="72" ry="16" fill="#fbfaf8" stroke="#7d9bc4"/><ellipse cx="100" cy="140" rx="74" ry="22" fill="#f1d49a"/><ellipse cx="100" cy="130" rx="74" ry="22" fill="#f1d49a"/><ellipse cx="100" cy="120" rx="74" ry="22" fill="#f4dca8"/><g fill="#6a3a22" stroke="none" opacity=".75"><ellipse cx="70" cy="116" rx="6" ry="3"/><ellipse cx="96" cy="110" rx="4" ry="2"/><ellipse cx="120" cy="122" rx="7" ry="3"/><ellipse cx="136" cy="112" rx="4" ry="2"/><ellipse cx="88" cy="128" rx="5" ry="2.4"/><ellipse cx="110" cy="132" rx="3" ry="1.6"/></g><path d="M100 120L174 120A74 22 0 0 1 100 142Z" fill="#e9c27c"/></g></symbol>
+<symbol id="d-pasta" viewBox="0 0 200 200"><g ${S3}><ellipse cx="100" cy="176" rx="84" ry="9" fill="#000" opacity=".13" stroke="none"/><ellipse cx="100" cy="152" rx="90" ry="24" fill="#fff"/><ellipse cx="100" cy="152" rx="72" ry="16" fill="#fbfaf8" stroke="#7d9bc4"/><path d="M40 138C40 104 70 92 100 92C130 92 160 104 160 138C140 152 60 152 40 138Z" fill="#f2c230"/><g fill="none" stroke="var(--ink)" stroke-width="2.2" opacity=".55"><path d="M52 132C64 112 80 140 94 118C106 100 118 136 132 116C140 106 148 120 150 128"/><path d="M58 120C70 104 86 126 100 108C112 96 126 122 142 110"/><path d="M60 140C76 128 92 146 108 130C120 120 134 140 148 134"/></g><path d="M78 110C86 96 116 96 122 110C116 122 86 124 78 110Z" fill="#d9452b"/><path d="M104 98C110 88 122 90 124 98C118 104 110 104 104 98Z" fill="#5fa04e" stroke-width="2.2"/><path d="M84 104C82 94 92 90 98 96C94 102 90 104 84 104Z" fill="#5fa04e" stroke-width="2.2"/></g></symbol>
+<symbol id="d-idli" viewBox="0 0 200 200"><g ${S3}><ellipse cx="100" cy="176" rx="84" ry="9" fill="#000" opacity=".13" stroke="none"/><ellipse cx="100" cy="152" rx="90" ry="24" fill="#fff"/><ellipse cx="100" cy="152" rx="72" ry="16" fill="#fbfaf8" stroke="#7d9bc4"/><path d="M30 140C30 120 44 112 62 112C80 112 94 120 94 140C80 148 44 148 30 140Z" fill="#fbf8f0"/><path d="M84 132C84 110 100 102 118 102C136 102 150 110 150 132C136 140 98 140 84 132Z" fill="#fbf8f0"/><path d="M58 154C58 136 72 128 88 128C104 128 118 136 118 154C104 160 72 160 58 154Z" fill="#fbf8f0"/><ellipse cx="150" cy="146" rx="22" ry="11" fill="#efe6d6"/><ellipse cx="150" cy="144" rx="17" ry="7" fill="#5fa04e"/></g></symbol>
+<symbol id="d-samosa" viewBox="0 0 200 200"><g ${S3}><ellipse cx="100" cy="176" rx="84" ry="9" fill="#000" opacity=".13" stroke="none"/><ellipse cx="100" cy="152" rx="90" ry="24" fill="#fff"/><ellipse cx="100" cy="152" rx="72" ry="16" fill="#fbfaf8" stroke="#7d9bc4"/><path d="M36 146L78 74L112 146Z" fill="#e9b45a"/><path d="M78 74L112 146L124 136Z" fill="#d9a441"/><path d="M90 150L130 82L166 150Z" fill="#e9b45a"/><path d="M130 82L166 150L176 140Z" fill="#d9a441"/><path d="M48 140L56 128M64 142L70 130M104 144L110 132M120 146L126 134M140 146L146 134" fill="none" stroke-width="2.4" opacity=".6"/><ellipse cx="60" cy="160" rx="18" ry="8" fill="#efe6d6"/><ellipse cx="60" cy="158" rx="13" ry="5" fill="#5fa04e"/></g></symbol>
 <symbol id="i-fish" viewBox="0 0 64 64"><g ${G}><path d="M6 32C14 18 38 16 50 30L60 20V44L50 34C38 48 14 46 6 32Z" fill="#9fb8c8"/><circle cx="18" cy="30" r="2.4" fill="var(--ink)" stroke="none"/><path d="M28 24C31 29 31 35 28 40" fill="none"/></g></symbol>
 <symbol id="i-garlic" viewBox="0 0 64 64"><g ${G}><path d="M32 8C33 16 46 22 48 36C50 50 40 56 32 56C24 56 14 50 16 36C18 22 31 16 32 8Z" fill="#f6eff4"/><path d="M32 18C26 28 24 42 28 54M32 18C38 28 40 42 36 54" fill="none" opacity=".55"/></g></symbol>
 <symbol id="i-ginger" viewBox="0 0 64 64"><g ${G}><path d="M8 38C8 28 18 26 22 30C24 22 34 20 36 28C40 22 52 24 52 32C58 34 58 44 50 46C44 50 34 48 30 44C24 50 10 48 8 38Z" fill="#e2bd7a"/><path d="M22 34L26 40M36 32L38 38" fill="none" opacity=".5"/></g></symbol>
@@ -56,6 +66,10 @@ const RULES = [
   [/tomato|tamatar|thakkali/, 'i-tomato'],
   [/potato|aloo|bangala/, 'i-potato'],
   [/paneer/, 'i-paneer'],
+  [/cheese|cheddar|mozzarella|parmesan/, 'i-cheese'],
+  [/corn ?(flour|starch|meal)|makki ka atta/, 'i-flour'],
+  [/\bcorn\b|sweetcorn|bhutta/, 'i-corn'],
+  [/bread|\bbun\b|\bbuns\b|pav\b|toast|tortilla|pita/, 'i-bread'],
   [/yog|curd|dahi|perugu|thayir/, 'i-yogurt'],
   [/cream|malai/, 'i-cream'],
   [/milk powder/, 'i-powder|#f7f1df'],
@@ -155,8 +169,36 @@ function plateCover(main) {
   const spots = [[74, 136, -15], [104, 128, 20], [130, 140, -5], [92, 150, 35], [118, 154, 10]]
   return `<g ${S3}><ellipse cx="100" cy="146" rx="90" ry="26" fill="#fff"/><ellipse cx="100" cy="146" rx="72" ry="18" fill="#fbfaf8" stroke="#7d9bc4"/>${spots.map(([x, y, r]) => PIECE[main](x, y, r)).join('')}${garnish(100, 140)}<g transform="translate(0 48)">${STEAM2}</g></g>`
 }
+// a sandwich: two cut halves on a plate; the filling band coloured from what is really in it, a cheese line when there is cheese
+const FILL = { green: '#4f9a4c', red: '#d9452b', yellow: '#f2c230', white: '#fbf3df', brown: '#8a5a3a' }
+export function fillingOf(r) {
+  const t = `${r.title || ''} ${(r.ingredients || []).map((g) => g.name).join(' ')}`.toLowerCase()
+  const title = String(r.title || '').toLowerCase()
+  const pick = (s) => /palak|spinach|mint|pudina|pesto|cucumber|green chutney|hara|coriander chutney|lettuce|avocado/.test(s) ? 'green'
+    : /tomato|tikka|schezwan|szechuan|chilli|chili|ketchup|beetroot/.test(s) ? 'red'
+    : /\bcorn\b|egg|aloo|potato|cheese/.test(s) ? 'yellow'
+    : /chicken|paneer|mayo|tuna/.test(s) ? 'white'
+    : /chocolate|nutella|peanut butter|keema|mutton/.test(s) ? 'brown' : null
+  return { fill: pick(title) || pick(t) || 'green', cheese: /cheese|cheddar|mozzarella/.test(t) }
+}
+// one sandwich half seen from the front: the bread's top face, and the cut side below it showing the layers
+function wedge(fill, cheese, tf = '') {
+  const B = '#f2c230' // toasted bread
+  const top = '<path d="M28 112L104 46L168 112Z" fill="' + B + '"/><path d="M44 106L104 56L152 106" fill="none" stroke-width="2" opacity=".55"/>'
+  const slice1 = '<path d="M28 112H168V121H28Z" fill="' + B + '"/>'
+  const filling = `<path d="M28 121C36 116 42 127 52 121C62 115 68 127 80 121C90 115 98 127 110 121C120 115 128 127 140 121C150 115 158 127 168 121V133H28Z" fill="${FILL[fill]}"/>`
+  const dots = fill === 'green' || fill === 'yellow' ? [[48, 128], [74, 127], [102, 129], [130, 127], [154, 128]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="${fill === 'green' ? B : '#fffaf0'}" stroke-width="1.4"/>`).join('') : ''
+  const chz = cheese ? '<path d="M28 133H168V138H150L146 145L140 138H96L91 146L85 138H54L50 144L45 138H28Z" fill="#f6d27a"/>' : ''
+  const slice2 = `<path d="M28 ${cheese ? 138 : 133}H168V148H28Z" fill="${B}"/>`
+  return `<g${tf ? ` transform="${tf}"` : ''}>${top}${slice1}${filling}${dots}${chz}${slice2}</g>`
+}
+function sandwichCover(fill, cheese) {
+  return `<g ${S3}><ellipse cx="100" cy="178" rx="84" ry="9" fill="#000" opacity=".13" stroke="none"/><ellipse cx="100" cy="156" rx="92" ry="22" fill="#fff"/><ellipse cx="100" cy="156" rx="74" ry="15" fill="#fbfaf8" stroke="#7d9bc4"/>${wedge(fill, cheese, 'translate(46 -10) scale(.78)')}${wedge(fill, cheese, 'translate(-6 8)')}</g>`
+}
 /** The symbol markup for a cover id made by coverFor (c-bowl-<gravy>-<main> or c-rice-<colour>-<main>), or null. */
 export function coverSymbol(id) {
+  const sw = /^c-sand-([a-z]+)-(cheese|plain)$/.exec(id)
+  if (sw) return FILL[sw[1]] ? `<symbol id="${id}" viewBox="0 0 200 200">${sandwichCover(sw[1], sw[2] === 'cheese')}</symbol>` : null
   const m = /^c-(bowl|rice|plate)-([a-z]+)-([a-z]+)$/.exec(id)
   if (!m || !PIECE[m[3]]) return null
   const body = m[1] === 'bowl' ? (GRAVY[m[2]] ? bowlCover(m[2], m[3]) : null) : m[1] === 'rice' ? riceCover(m[2], m[3]) : plateCover(m[3])
@@ -166,6 +208,16 @@ export function coverSymbol(id) {
 /** The finished dish for the recipe header and cards. */
 export function coverFor(r) {
   const t = `${r.title || ''} ${(r.tags || []).join(' ')}`.toLowerCase()
+  const title = String(r.title || '').toLowerCase()
+  // what the dish IS comes first (a "Palak Corn Cheese Sandwich" is a sandwich, not a palak curry): by its name
+  if (/sandwich|toastie|panini|grilled cheese|\btoast\b|\bsub\b|club sandwich/.test(title)) { const f = fillingOf(r); return `c-sand-${f.fill}-${f.cheese ? 'cheese' : 'plain'}` }
+  if (/burger|slider/.test(title)) return 'd-burger'
+  if (/pizza/.test(title)) return 'd-pizza'
+  if (/\bwraps?\b|\brolls?\b|frankie|kathi|shawarma|burrito|quesadilla|taco/.test(title)) return 'd-wrap'
+  if (/pasta|spaghetti|penne|macaroni|fusilli|lasagn|alfredo|arrabbiata/.test(title)) return 'd-pasta'
+  if (/\bidl[iy]s?\b/.test(title)) return 'd-idli'
+  if (/samosa|kachori/.test(title)) return 'd-samosa'
+  if (/\broti\b|chapat|paratha|parotta|naan|kulcha|phulka|\bpuri\b|poori|bhatura|thepla|flatbread/.test(title)) return 'd-roti'
   if (/dosa|uttapam|pesarattu/.test(t)) return 'd-dosa'
   if (/lassi|shake|smoothie|juice|milkshake|buttermilk|chaas|\bchai\b|\btea\b|coffee/.test(t) || r.category === 'Drinks') return 'd-lassi'
   if (/jamun|rasgulla|ladoo|laddu/.test(t)) return 'd-jamun'

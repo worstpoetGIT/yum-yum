@@ -40,3 +40,21 @@ test('the dish picture shows what is really in it', async () => {
   assert.equal(c('Chicken 65 Fry', 'Starter', ['Chicken', 500]), 'c-plate-dry-chicken') // dry dish: chicken on a plate, not gravy
   assert.equal(c('Dal Tadka', 'Soup', ['Toor dal', 200]), 'd-dal')
 })
+
+test('a sandwich is a sandwich (not a palak curry), with its filling; other dishes by what they are', () => {
+  const sand = { title: 'Cafe Style Palak Corn Cheese Sandwich', category: 'Breakfast', ingredients: [{ name: 'Butter' }, { name: 'Frozen corn' }, { name: 'Spinach' }, { name: 'Cheese slices' }, { name: 'Bread slices' }] }
+  assert.equal(coverFor(sand), 'c-sand-green-cheese')
+  assert.equal(coverFor({ title: 'Bombay Veg Sandwich', ingredients: [{ name: 'Tomato' }] }), 'c-sand-red-plain')
+  assert.equal(coverFor({ title: 'Chicken Burger' }), 'd-burger')
+  assert.equal(coverFor({ title: 'Paneer Tikka Pizza' }), 'd-pizza')
+  assert.equal(coverFor({ title: 'Chicken Kathi Roll' }), 'd-wrap')
+  assert.equal(coverFor({ title: 'Aloo Paratha' }), 'd-roti')
+  assert.equal(coverFor({ title: 'White Sauce Pasta' }), 'd-pasta')
+  assert.equal(coverFor({ title: 'Rava Idli' }), 'd-idli')
+  assert.equal(coverFor({ title: 'Punjabi Samosa' }), 'd-samosa')
+  assert.equal(coverFor({ title: 'Palak Paneer' }), 'c-bowl-green-paneer') // still a curry
+  assert.equal(ingredientIcon('Frozen corn'), 'i-corn')
+  assert.equal(ingredientIcon('Corn flour'), 'i-flour')
+  assert.equal(ingredientIcon('Cheese slices'), 'i-cheese')
+  assert.equal(ingredientIcon('Bread slices'), 'i-bread')
+})
