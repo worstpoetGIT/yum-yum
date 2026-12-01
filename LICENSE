@@ -23,3 +23,7 @@ SOFTWARE.
 ---
 Exception: the illustration in app/public/img/ (signin.webp) is original artwork by worstpoetGIT,
 all rights reserved. It is not covered by the MIT licence above and may not be reused without permission.
+
+Exception: app/public/sfx/shatter.wav is "Plate Breaking Sound Effect" from the YouTube channel
+"#1 Sound FX!" (https://www.youtube.com/watch?v=s14LA_fbMoI), trimmed to the impact. It belongs to its
+creator, is used under that channel's terms, and is not covered by the MIT licence above.

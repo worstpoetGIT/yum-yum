@@ -20,4 +20,4 @@ Early. The server reads real videos, has email sign-in, offline sync, family sha
 Built to run at zero cost: Gemini free tier, an always-free VM, free email for login codes, public-domain nutrition data.
 
 ## Licence
-MIT. Sounds in `preview/sfx/` were synthesised for this project and are covered by the same licence.
+MIT, with two exceptions listed in LICENSE: the sign-in illustration (all rights reserved) and the splash's plate-breaking sound ("Plate Breaking Sound Effect" from the YouTube channel #1 Sound FX!). The service bell and the sounds in `preview/sfx/` were synthesised for this project and are MIT.
