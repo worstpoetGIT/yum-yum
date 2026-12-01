@@ -1,3 +1,9 @@
+import { createHash, randomUUID } from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import { join } from 'node:path'
+import { pipeline as streamPipeline } from 'node:stream/promises'
+import { Transform } from 'node:stream'
 import Fastify from 'fastify'
 import rateLimit from '@fastify/rate-limit'
 import cors from '@fastify/cors'
@@ -21,6 +27,7 @@ export async function buildApp({ config, store, provider, fetchPage, igFetch, ma
     if (err.validation) return reply.status(400).send({ error: { code: 'bad_request', message: 'That request was not understood.' } })
     if (err.statusCode === 429) return reply.status(429).send({ error: { code: 'slow_down', message: 'Too many requests. Wait a moment.' } })
     if (err.statusCode === 413) return reply.status(413).send({ error: { code: 'too_big', message: 'That is too much data at once.' } })
+    if (err.statusCode === 415) return reply.status(415).send({ error: { code: 'not_a_video', message: 'That file is not something I can read.' } })
     req.log.error(err)
     return reply.status(500).send({ error: { code: 'server_error', message: 'Something went wrong on our side.' } })
   })
@@ -55,6 +62,33 @@ export async function buildApp({ config, store, provider, fetchPage, igFetch, ma
     async (req) => pipeline.fromLink({ url: req.body.url, caption: req.body.caption, device: user(req).id, used: req.body.used }))
   app.post('/v1/recipe/note', { schema: body({ text: { type: 'string', maxLength: 8000 }, makes: { type: 'number', minimum: 0.5, maximum: 50 }, used }, ['text']) },
     async (req) => pipeline.fromNote({ text: req.body.text, makes: req.body.makes, device: user(req).id, used: req.body.used }))
+
+  // a chosen video arrives as the raw request body (content-type video/*), up to maxVideoBytes
+  app.addContentTypeParser(/^video\//, (req, payload, done) => done(null, payload))
+  app.post('/v1/recipe/video', { config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, async (req) => {
+    const u = user(req)
+    const mimeType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase()
+    if (!/^video\/(mp4|quicktime|webm|3gpp|x-m4v|mpeg)$/.test(mimeType)) throw new HttpError(415, 'not_a_video', 'That file is not a video I can read. MP4 or MOV please.')
+    const declared = Number(req.headers['content-length'] || 0)
+    if (declared > config.maxVideoBytes) throw new HttpError(413, 'video_too_big', `That video is too big. Up to ${Math.round(config.maxVideoBytes / 1048576)} MB works.`)
+    const used = String(req.query?.used || '').split(',').filter(Boolean).slice(0, 60).map((x) => x.slice(0, 30))
+    const path = join(os.tmpdir(), `yy-${randomUUID()}`)
+    const hash = createHash('sha256')
+    let size = 0
+    try {
+      await streamPipeline(req.body, new Transform({
+        transform(chunk, _, cb) {
+          size += chunk.length
+          if (size > config.maxVideoBytes) return cb(new HttpError(413, 'video_too_big', `That video is too big. Up to ${Math.round(config.maxVideoBytes / 1048576)} MB works.`))
+          hash.update(chunk); cb(null, chunk)
+        },
+      }), fs.createWriteStream(path))
+      if (size < 10000) throw new HttpError(400, 'not_a_video', 'That video is empty.')
+      return await pipeline.fromVideo({ path, size, mimeType, hash: hash.digest('hex'), device: u.id, used })
+    } finally {
+      fs.promises.unlink(path).catch(() => {})
+    }
+  })
 
   // ---- families
   const hid = { params: { type: 'object', properties: { id: { type: 'string', maxLength: 64 } } } }

@@ -30,3 +30,32 @@ export async function api(path, { method = 'GET', body, auth = true, timeoutMs =
   }
   return data
 }
+
+/**
+ * Sends a chosen video (a saved reel or a screen recording) as the raw request body, with upload progress
+ * (fetch can't report that, XMLHttpRequest can). onProgress(0..1) while bytes go up; resolves with the recipe.
+ */
+export async function uploadVideo(file, { used = [], onProgress = () => {} } = {}) {
+  const t = await getToken()
+  if (!t) throw new ApiError('signed_out', 'Please sign in.')
+  const type = /^video\//.test(file.type) ? file.type : /\.mov$/i.test(file.name || '') ? 'video/quicktime' : 'video/mp4'
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest()
+    x.open('POST', `${API_BASE}/v1/recipe/video?used=${encodeURIComponent(used.join(','))}`)
+    x.setRequestHeader('authorization', `Bearer ${t}`)
+    x.setRequestHeader('content-type', type)
+    x.timeout = 420000 // upload + Gemini reading a busy video can take a few minutes
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total) }
+    x.onload = async () => {
+      let data = null
+      try { data = JSON.parse(x.responseText) } catch {}
+      if (x.status >= 200 && x.status < 300) return resolve(data)
+      const e = data?.error || {}
+      if (x.status === 401) await clearToken()
+      reject(new ApiError(e.code || 'error', e.message || (x.status === 413 ? 'That video is too big.' : 'Something went wrong. Try again.'), e))
+    }
+    x.onerror = () => reject(new ApiError('offline', 'The video could not be sent. Check your connection and try again.'))
+    x.ontimeout = () => reject(new ApiError('offline', 'That took too long. Try again.'))
+    x.send(file)
+  })
+}

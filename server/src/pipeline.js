@@ -98,6 +98,29 @@ export function createPipeline({ store, provider, config, fetchPage = realFetchP
       const out = await run({ device, parts, cacheKey })
       return present(out.recipe, used, { cached: out.cached, source: info.type, remaining: store.remaining(device, config.deviceDailyLimit) })
     },
+    /** A video the person chose (a saved reel or a screen recording), already on disk; hash = sha256 of its bytes. */
+    async fromVideo({ path, size, mimeType, hash, device, used = [] }) {
+      const cacheKey = sha('video:' + hash)
+      const cached = store.getCache(cacheKey, config.cacheDays)
+      // don't upload anything if they are out of recipes for today (cached ones still open)
+      if (!cached && store.remaining(device, config.deviceDailyLimit) <= 0) {
+        throw new HttpError(429, 'daily_limit', 'You have used today’s recipes. Cached recipes still open, and new ones are back tomorrow.', { remaining: 0 })
+      }
+      let file = null
+      try {
+        if (!cached) {
+          file = await provider.uploadVideo(path, mimeType, size)
+          if (file.seconds && file.seconds > config.maxVideoSeconds) {
+            throw new HttpError(422, 'video_too_long', `That video is ${Math.round(file.seconds / 60)} minutes long. Recipe videos up to ${Math.round(config.maxVideoSeconds / 60)} minutes work.`)
+          }
+        }
+        const parts = file ? [{ file_data: { mime_type: file.mimeType, file_uri: file.uri } }, { text: linkInstruction('video') }] : []
+        const out = await run({ device, parts, cacheKey })
+        return present(out.recipe, used, { cached: out.cached, source: 'video', remaining: store.remaining(device, config.deviceDailyLimit) })
+      } finally {
+        if (file) provider.deleteFile(file.name) // gone from Google's side as soon as it has been read
+      }
+    },
     async fromNote({ text, makes, device, used = [] }) {
       const t = String(text || '').trim()
       if (t.length < 20) throw new HttpError(400, 'note_too_short', 'Write a bit more so I can build a recipe from it.')

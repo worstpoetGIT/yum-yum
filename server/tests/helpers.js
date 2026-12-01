@@ -28,6 +28,8 @@ export function goodRaw(over = {}) {
 /** A provider that returns canned answers and counts calls. Food-matching calls pick the first option, like a sensible model. */
 export class FakeProvider {
   constructor(...answers) { this.answers = answers; this.calls = []; this.matchCalls = []; this.configured = true }
+  async uploadVideo(path, mimeType, size) { this.uploads = [...(this.uploads || []), { path, mimeType, size }]; return { name: 'files/fake1', uri: 'https://example.invalid/files/fake1', mimeType, seconds: this.videoSeconds ?? 60 } }
+  async deleteFile(name) { this.deleted = [...(this.deleted || []), name] }
   async generate(args) {
     if (args.schema?.title === 'food_matches') {
       this.matchCalls.push(args)

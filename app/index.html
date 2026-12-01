@@ -47,6 +47,12 @@
       <span><b>Write a note</b><small>Type a recipe your way</small></span>
       <svg class="arr" viewBox="0 0 30 20"><path class="ln" d="M2.5 10.4C10 9.8 18.6 9.9 26.6 10.2M21.3 4.6C23 6.6 24.8 8.3 26.8 10.2C24.9 12 23 13.8 21.1 15.8"/></svg>
     </button>
+    <button class="noteRow" id="goVideo">
+      <svg class="d" viewBox="0 0 64 64"><use href="#sk-i-pan"/></svg>
+      <span><b>Choose a video</b><small>A reel you saved or screen-recorded</small></span>
+      <svg class="arr" viewBox="0 0 30 20"><path class="ln" d="M2.5 10.4C10 9.8 18.6 9.9 26.6 10.2M21.3 4.6C23 6.6 24.8 8.3 26.8 10.2C24.9 12 23 13.8 21.1 15.8"/></svg>
+    </button>
+    <input type="file" id="videoIn" accept="video/*" hidden>
     <div class="sec"><h3>Your recipes</h3><span id="count"></span></div>
     <div class="list" id="homeGrid"></div>
   </div>
@@ -127,6 +133,8 @@
       <textarea class="note" id="caption" style="min-height:140px" placeholder="Paste the reel's caption here"></textarea>
       <button class="cta" id="captionGo" style="margin:12px 0 0">Read the caption</button>
     </div>
+    <button class="cta" id="errVideo" style="margin-top:10px" hidden>Choose the video instead</button>
+    <p class="hint" id="errVideoHint" hidden>Instagram won’t let you save it? Screen-record the reel playing once, then choose that recording.</p>
     <button class="cta" data-back id="errBack" style="margin-top:10px">Go back</button>
   </div>
 </section>

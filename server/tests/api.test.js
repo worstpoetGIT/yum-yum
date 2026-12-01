@@ -265,3 +265,37 @@ test('a video with only background music (nobody talks) is accepted even if its 
   assert.equal((await post(t2.app, '/v1/recipe/link', { url: YT })).json().error.code, 'language_not_supported')
   await t2.close()
 })
+
+const videoPost = (app, bytes, type = 'video/mp4', token = H()) => app.inject({ method: 'POST', url: '/v1/recipe/video?used=Basil', headers: { 'content-type': type, ...token }, payload: bytes })
+
+test('a chosen video is uploaded, read like a YouTube video, then deleted from Gemini', async () => {
+  const p = new FakeProvider(goodRaw())
+  const t = await makeApp({ provider: p })
+  const vid = Buffer.alloc(200000, 7)
+  const r = await videoPost(t.app, vid)
+  assert.equal(r.statusCode, 200, r.body)
+  assert.equal(r.json().source, 'video')
+  assert.equal(p.uploads.length, 1)
+  assert.equal(p.uploads[0].size, vid.length)
+  assert.deepEqual(p.deleted, ['files/fake1'])
+  assert.ok(p.calls[0].parts.some((x) => x.file_data?.file_uri === 'https://example.invalid/files/fake1'))
+  // the same video again comes from the cache: no second upload, no recipe used up
+  const before = t.store.remaining(uid(), 5)
+  const again = await videoPost(t.app, vid)
+  assert.equal(again.json().cached, true)
+  assert.equal(p.uploads.length, 1)
+  assert.equal(t.store.remaining(uid(), 5), before)
+  await t.close()
+})
+
+test('videos: wrong type, too long, and signed-out are refused', async () => {
+  const p = new FakeProvider(goodRaw())
+  const t = await makeApp({ provider: p })
+  assert.equal((await videoPost(t.app, Buffer.alloc(20000), 'image/png')).statusCode, 415)
+  p.videoSeconds = 3600
+  const long = await videoPost(t.app, Buffer.alloc(20000, 1))
+  assert.equal(long.json().error.code, 'video_too_long')
+  assert.deepEqual(p.deleted, ['files/fake1']) // deleted even when refused
+  assert.equal((await videoPost(t.app, Buffer.alloc(20000, 2), 'video/mp4', {})).statusCode, 401)
+  await t.close()
+})

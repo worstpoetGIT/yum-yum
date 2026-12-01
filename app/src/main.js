@@ -12,7 +12,7 @@ import '@fontsource/caveat/600.css'
 import './style.css'
 import spriteHtml from './sprite.html?raw'
 import { Capacitor } from '@capacitor/core'
-import { api } from './api.js'
+import { api, uploadVideo } from './api.js'
 import * as data from './data.js'
 import { db } from './db.js'
 import { EXTRA_SYMBOLS, coverFor, coverSymbol, ingredientIcon } from './icons.js'
@@ -194,11 +194,13 @@ let pending = null // { kind:'link'|'note', url?, text?, makes? }
 const usedSwatches = async () => (await data.recipes()).map((i) => i.data.swatch).filter(Boolean)
 function loadingSteps(kind) {
   const ig = kind === 'link' && /instagram\.com|instagr\.am/i.test(pending?.url || '')
-  const steps = kind === 'note' ? ['Reading your note', 'Tidying the quantities', 'Working out nutrition'] : ig ? ['Opening the reel', 'Reading its caption', 'Writing every step in English', 'Working out nutrition'] : ['Opening the link', 'Watching and listening', 'Writing every step in English', 'Working out nutrition']
+  const steps = kind === 'video' ? ['Sending the video', 'Watching and listening', 'Writing every step in English', 'Working out nutrition'] : kind === 'note' ? ['Reading your note', 'Tidying the quantities', 'Working out nutrition'] : ig ? ['Opening the reel', 'Reading its caption', 'Writing every step in English', 'Working out nutrition'] : ['Opening the link', 'Watching and listening', 'Writing every step in English', 'Working out nutrition']
   $('#stepsBox').innerHTML = steps.map((s) => `<div class="stp"><i></i><span>${s}</span></div>`).join('')
   const els = $$('.stp'); let i = 0
   clearInterval(loadingSteps.t)
   els[0].classList.add('on')
+  // a video moves on from step 1 when its upload finishes (see readRecipe), not on a timer
+  if (kind === 'video') return
   loadingSteps.t = setInterval(() => { if (i < els.length - 1) { els[i].classList.add('done'); i++; els[i].classList.add('on') } }, kind === 'note' ? 5000 : 12000)
 }
 const ERR_TITLE = { language_not_supported: 'Language not detected', needs_caption: 'Instagram needs the caption', reel_no_recipe: 'No recipe in this reel', instagram_private: 'Can’t open that reel', instagram_unreachable: 'Instagram didn’t answer', daily_limit: 'That’s today’s recipes', busy_today: 'Busy today', offline: 'No connection', not_a_recipe: 'No recipe found', note_not_english: 'English only, for now' }
@@ -211,6 +213,8 @@ function showError(e) {
   const paste = ['needs_caption', 'reel_no_recipe'].includes(e.code) // the fallback only: normally the caption is read for you
   $('#captionBox').hidden = !paste
   $('#caption').placeholder = e.code === 'reel_no_recipe' ? 'Paste the recipe here, if you have it' : 'Paste the reel’s caption here'
+  const vid = ['needs_caption', 'reel_no_recipe', 'instagram_private'].includes(e.code)
+  $('#errVideo').hidden = !vid; $('#errVideoHint').hidden = !vid
   $('#errBack').textContent = paste ? 'Cancel' : 'Go back'
   $('#errBack').classList.toggle('ghost', paste)
   show('error')
@@ -219,12 +223,13 @@ async function readRecipe(extra = {}) {
   loadingSteps(pending.kind); show('loading')
   try {
     const used = await usedSwatches()
-    const r = pending.kind === 'note'
+    const r = pending.kind === 'video' ? await sendVideo(pending.file, used)
+      : pending.kind === 'note'
       ? await api('/v1/recipe/note', { method: 'POST', body: { text: pending.text, makes: pending.makes, used } })
       : await api('/v1/recipe/link', { method: 'POST', body: { url: pending.url, used, ...extra } })
     clearInterval(loadingSteps.t)
     if (data.me?.quota) data.me.quota.remaining = r.remaining
-    const entry = { recipe: r.recipe, swatch: r.recipe.swatch, source: r.source, source_url: pending.url || null, stomachs: r.recipe.base_servings, overrides: {} }
+    const entry = { recipe: r.recipe, swatch: r.recipe.swatch, source: r.source, source_url: pending.kind === 'link' ? pending.url : null, stomachs: r.recipe.base_servings, overrides: {} }
     openStomach({ entry, item: null })
   } catch (e) { showError(e) }
 }
@@ -242,6 +247,29 @@ $('#goLink').onclick = () => {
 $('#url').onkeydown = (e) => { if (e.key === 'Enter') $('#goLink').click() }
 $('#captionGo').onclick = () => { const c = $('#caption').value.trim(); if (c.length < 20) return $('#caption').focus(); stack.pop(); readRecipe({ caption: c }) }
 $('#goNote').onclick = () => show('note')
+// ---------- a chosen video: a reel saved from Instagram, or a screen recording of one
+async function sendVideo(file, used) {
+  const first = $('.stp span')
+  const r = await uploadVideo(file, { used, onProgress: (p) => { first.textContent = p < 1 ? `Sending the video · ${Math.round(p * 100)}%` : 'Sending the video' ; if (p >= 1) nextStep() } })
+  return r
+}
+function nextStep() {
+  const els = $$('.stp'), i = els.findIndex((x) => x.classList.contains('on') && !x.classList.contains('done'))
+  if (i < 0 || i >= els.length - 1) return
+  els[i].classList.add('done'); els[i + 1].classList.add('on')
+  // after the upload, the reading steps move on with time like a link does
+  clearInterval(loadingSteps.t)
+  loadingSteps.t = setInterval(() => { const e = $$('.stp'), j = e.findIndex((x) => x.classList.contains('on') && !x.classList.contains('done')); if (j >= 0 && j < e.length - 1) { e[j].classList.add('done'); e[j + 1].classList.add('on') } }, 15000)
+}
+const pickVideo = () => { $('#videoIn').value = ''; $('#videoIn').click() }
+$('#goVideo').onclick = pickVideo
+$('#errVideo').onclick = () => { stack.pop(); pickVideo() }
+$('#videoIn').onchange = () => {
+  const file = $('#videoIn').files?.[0]
+  if (!file) return
+  if (file.size > 250 * 1024 * 1024) return toast('That video is too big (250 MB at most)')
+  pending = { kind: 'video', file }; readRecipe()
+}
 $('#noteGo').onclick = () => {
   const text = $('#noteText').value.trim()
   if (text.length < 20) return toast('Write a bit more first')
@@ -279,13 +307,26 @@ function amountOf(g) {
   const q = g.qty * cur.entry.stomachs / cur.entry.recipe.base_servings
   return fmtQ(q, g.unit)
 }
+/** The plain name of an ingredient for a sentence: "Turmeric powder (pasupu)" -> "turmeric powder". */
+const plainName = (n) => String(n).split('(')[0].split(',')[0].trim().toLowerCase()
+/**
+ * A step's {key} tokens become the amount for the chosen stomachs. The model is told to write the ingredient's name
+ * right after each token ("{eggs} eggs"), but sometimes doesn't ("Crack {eggs} into a bowl"). If the name isn't
+ * there, add it, so a step can never read "Crack 2 into a bowl".
+ */
 function stepText(text) {
   const r = cur.entry.recipe
-  return esc(text).replace(/\{([a-z][a-z0-9_]*)\}/g, (m, k) => {
+  return esc(text).replace(/\{([a-z][a-z0-9_]*)\}/g, (m, k, at, whole) => {
     const g = r.ingredients.find((x) => x.key === k)
     if (!g) return ''
     const o = cur.entry.overrides?.[k]
-    return `<strong>${esc(o || (g.unit === 'pcs' ? Math.max(1, Math.round(g.qty * cur.entry.stomachs / r.base_servings)) : amountOf(g)))}</strong>`
+    const amount = o || (g.unit === 'pcs' ? Math.max(1, Math.round(g.qty * cur.entry.stomachs / r.base_servings)) : amountOf(g))
+    const name = plainName(g.name)
+    const after = whole.slice(at + m.length, at + m.length + 48).toLowerCase()
+    // the name (or its main word, ignoring plurals) already follows the amount: leave it
+    const words = name.split(/\s+/).filter((w) => w.length > 2)
+    const named = words.some((w) => after.includes(w.replace(/(es|s)$/, '')))
+    return `<strong>${esc(String(amount))}${named ? '' : ' ' + esc(name)}</strong>`
   })
 }
 async function openRecipe() {
@@ -312,7 +353,7 @@ async function drawRecipe() {
   $$('#ings .q').forEach((b) => (b.onclick = () => editAmount(b)))
   $('#stepsList').innerHTML = r.steps.map((st) => `<li><div><b>${esc(st.title)}</b><p>${stepText(st.text)}</p></div></li>`).join('')
   drawNutrition()
-  const src = e.source_url ? `From <a href="${esc(e.source_url)}" target="_blank" rel="noopener">${esc(e.source_url)}</a>. ` : e.source === 'note' ? 'From your note. ' : ''
+  const src = e.source_url ? `From <a href="${esc(e.source_url)}" target="_blank" rel="noopener">${esc(e.source_url)}</a>. ` : e.source === 'note' ? 'From your note. ' : e.source === 'video' ? 'From a video you chose. ' : ''
   const how = e.source === 'instagram' ? 'Read from the reel’s caption (Instagram never shares the video itself), so steps the caption doesn’t spell out follow how the dish is usually made. ' : ''
   $('#recipeFoot').innerHTML = `${src}${how}${r.language_code === 'zxx' ? 'No speech in the video: read from what was shown on screen.' : `Detected language: ${esc(r.language_name)}.`}`
   drawDock()

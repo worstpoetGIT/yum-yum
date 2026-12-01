@@ -25,6 +25,8 @@ export function loadConfig(env = process.env) {
     globalDailyLimit: num(env.GLOBAL_DAILY_LIMIT, 150), // protects the shared free LLM quota
     cacheDays: num(env.CACHE_DAYS, 60),
     maxNoteChars: num(env.MAX_NOTE_CHARS, 6000),
+    maxVideoBytes: num(env.MAX_VIDEO_MB, 250) * 1024 * 1024, // a 3-minute 1080p screen recording is ~150 MB
+    maxVideoSeconds: num(env.MAX_VIDEO_SECONDS, 600),
     llmTimeoutMs: num(env.LLM_TIMEOUT_MS, 120000),
     trustProxy: env.TRUST_PROXY === '1', // true when behind Caddy so rate limits see the real client IP
   }

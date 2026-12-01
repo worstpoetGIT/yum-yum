@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import { HttpError } from './errors.js'
 import { RESPONSE_SCHEMA } from './recipe.js'
 
@@ -34,6 +35,44 @@ export class GeminiProvider {
       }
     }
     throw last
+  }
+
+  /**
+   * A video the person chose goes to Gemini's file store first (resumable upload, streamed from disk), then is
+   * referenced like a YouTube link. Returns { name, uri, mimeType, seconds }. Call deleteFile(name) when done.
+   */
+  async uploadVideo(path, mimeType, size) {
+    if (!this.configured) throw new HttpError(503, 'not_configured', 'The recipe reader is not switched on yet.')
+    const H = { 'x-goog-api-key': this.key }
+    const fail = (what, status) => { console.error('gemini upload', what, status); return new HttpError(502, 'upload_failed', 'The video could not be handed to the recipe reader. Try again.') }
+    let res = await this.fetchImpl('https://generativelanguage.googleapis.com/upload/v1beta/files', {
+      method: 'POST',
+      headers: { ...H, 'content-type': 'application/json', 'x-goog-upload-protocol': 'resumable', 'x-goog-upload-command': 'start',
+        'x-goog-upload-header-content-length': String(size), 'x-goog-upload-header-content-type': mimeType },
+      body: JSON.stringify({ file: { display_name: 'yumyum-video' } }),
+    }).catch(() => null)
+    const url = res?.ok && res.headers.get('x-goog-upload-url')
+    if (!url) throw fail('start', res?.status)
+    res = await this.fetchImpl(url, {
+      method: 'POST',
+      headers: { 'content-length': String(size), 'x-goog-upload-offset': '0', 'x-goog-upload-command': 'upload, finalize' },
+      body: fs.createReadStream(path), duplex: 'half',
+    }).catch(() => null)
+    if (!res?.ok) throw fail('bytes', res?.status)
+    let file = (await res.json()).file
+    // videos are processed before they can be read: wait for ACTIVE (a minute-long reel takes a few seconds)
+    for (let i = 0; file?.state === 'PROCESSING' && i < 60; i++) {
+      await new Promise((r) => setTimeout(r, 2000))
+      const r = await this.fetchImpl(`https://generativelanguage.googleapis.com/v1beta/${file.name}`, { headers: H }).catch(() => null)
+      if (r?.ok) file = await r.json()
+    }
+    if (file?.state !== 'ACTIVE') { if (file?.name) this.deleteFile(file.name); throw fail('state ' + file?.state) }
+    const seconds = parseFloat(file.videoMetadata?.videoDuration) || null
+    return { name: file.name, uri: file.uri, mimeType: file.mimeType || mimeType, seconds }
+  }
+
+  async deleteFile(name) {
+    await this.fetchImpl(`https://generativelanguage.googleapis.com/v1beta/${name}`, { method: 'DELETE', headers: { 'x-goog-api-key': this.key } }).catch(() => {})
   }
 
   async callModel(model, { system, parts, history, schema }) {
