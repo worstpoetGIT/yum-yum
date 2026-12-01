@@ -57,7 +57,7 @@ export function sketchSymbol(sym, doc = document) {
   return s
 }
 
-/** Adds the sketch twins next to the originals, plus the "hand-drawn wobble" filter. */
+/** Adds the sketch twins next to the originals, plus the crayon filters (#rough for drawings, a gentler #roughUI for buttons and boxes). */
 export function addSketches(svgRoot) {
   const doc = svgRoot.ownerDocument
   const defs = doc.createElementNS('http://www.w3.org/2000/svg', 'defs')
@@ -67,6 +67,12 @@ export function addSketches(svgRoot) {
     <feDisplacementMap in="SourceGraphic" in2="wob" scale="2.6" xChannelSelector="R" yChannelSelector="G" result="drawn"/>
     <feTurbulence type="fractalNoise" baseFrequency="0.95" numOctaves="1" seed="3" result="grain"/>
     <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -3.2 0 0 0 2.75" result="tooth"/>
+    <feComposite in="drawn" in2="tooth" operator="in"/></filter>
+    <filter id="roughUI" x="-3%" y="-8%" width="106%" height="116%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="11" result="wob"/>
+    <feDisplacementMap in="SourceGraphic" in2="wob" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="drawn"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="5" result="grain"/>
+    <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.1 0 0 0 1.55" result="tooth"/>
     <feComposite in="drawn" in2="tooth" operator="in"/></filter>`)
   svgRoot.appendChild(defs)
 }

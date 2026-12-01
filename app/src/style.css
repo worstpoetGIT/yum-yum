@@ -236,6 +236,31 @@ input[type=color]{width:100%;height:46px;border:0;border-radius:14px;background:
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
+
+/* HAND-DRAWN: every box and button gets its outline and fill from a crayon layer behind it (wobbly edge, grainy
+   fill, same filter as the drawings), so the text on top stays crisp. Set --hb (fill) and --hl (line) per thing. */
+:where(.cta,.btn2,.go,.addRow button,.rb,.plus,.chip,.servPill,.colorDot,.pasteBox,.noteRow,.rcard,.card,.nutri,.err,.field,.stp i,.srow .ck,.invite,.handbox){
+  position:relative;isolation:isolate;border-color:transparent!important;background:transparent!important;
+  --hb:transparent;--hl:color-mix(in oklab,var(--ink) 62%,transparent)}
+:where(.cta,.btn2,.go,.addRow button,.rb,.plus,.chip,.servPill,.colorDot,.pasteBox,.noteRow,.rcard,.card,.nutri,.err,.field,.stp i,.srow .ck,.invite,.handbox)::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;background:var(--hb);border:2px solid var(--hl);
+  filter:url(#roughUI);z-index:-1;pointer-events:none}
+.invite::before{border-style:dashed}
+.cta,.go,.addRow button{--hb:var(--btn);--hl:var(--btn)}
+.cta.red{--hb:var(--danger);--hl:var(--danger)}
+.cta.ghost{--hb:transparent;--hl:color-mix(in oklab,var(--ink) 62%,transparent)}
+.chip.on{--hb:var(--ink);--hl:var(--ink)}
+.plus.on{--hl:var(--ok)}
+.stp.done i,.srow.done .ck{--hl:var(--ink)}
+.rcard{--hl:color-mix(in oklab,var(--acc) 70%,var(--ink))}
+.pasteBox:focus-within,.handbox:focus-within{--hl:var(--ink)}
+/* inputs cannot draw behind themselves, so each sits in a .handbox (added by the app) */
+.handbox{display:block;border-radius:99px}
+.handbox.tall{border-radius:24px}
+.addRow .handbox,.card .row2 .handbox{flex:1;min-width:0}
+.field .handbox{flex:none}
+.handbox>input,.handbox>textarea{border:0!important;background:transparent!important;display:block}
+
 /* SPLASH: always the light paper, whatever the theme; the same crayon-print drawings as the app */
 html.splashing,html.splashing body{background:#f2efe9!important}
 #splash{position:fixed;inset:0;z-index:100;background:#f2efe9;transition:opacity .45s;

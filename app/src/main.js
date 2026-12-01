@@ -44,6 +44,17 @@ function applyTheme() {
   $('meta[name=theme-color]').content = dark ? '#000' : getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() || '#f2efe9'
 }
 
+/** Inputs can't draw their own crayon outline: wrap each in a .handbox that does (see style.css HAND-DRAWN). */
+function handInputs(root = document) {
+  root.querySelectorAll('.field-in, .addRow input, textarea.note, .field input').forEach((el) => {
+    if (el.parentElement.classList.contains('handbox')) return
+    const box = document.createElement('span')
+    box.className = 'handbox' + (el.tagName === 'TEXTAREA' ? ' tall' : '')
+    el.replaceWith(box); box.appendChild(el)
+  })
+}
+handInputs()
+
 // ---------- navigation
 let stack = ['home']
 const TABS = ['home', 'saved', 'shop', 'family']
@@ -378,6 +389,7 @@ async function renderFamily() {
       <div class="row2"><input class="field-in" id="famName" placeholder="Family name" maxlength="40"><button class="btn2" id="famCreate">Create</button></div></div>
       <div class="card"><h3>Join a family</h3><p class="hint">Got an invite code? Type it here.</p>
       <div class="row2"><input class="field-in" id="joinCode" placeholder="8-letter code" autocapitalize="characters" maxlength="10"><button class="btn2" id="famJoin">Join</button></div></div>`
+    handInputs($('#famBox'))
     $('#famCreate').onclick = () => familyAction(() => api('/v1/households', { method: 'POST', body: { name: $('#famName').value } }), 'Family created')
     $('#famJoin').onclick = () => familyAction(() => api('/v1/households/join', { method: 'POST', body: { code: $('#joinCode').value } }), 'Welcome to the family')
     return
