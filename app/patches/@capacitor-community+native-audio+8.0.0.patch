@@ -1,0 +1,25 @@
+diff --git a/node_modules/@capacitor-community/native-audio/ios/Sources/NativeAudio/Plugin.swift b/node_modules/@capacitor-community/native-audio/ios/Sources/NativeAudio/Plugin.swift
+index 38051aa..8811fbc 100644
+--- a/node_modules/@capacitor-community/native-audio/ios/Sources/NativeAudio/Plugin.swift
++++ b/node_modules/@capacitor-community/native-audio/ios/Sources/NativeAudio/Plugin.swift
+@@ -40,7 +40,8 @@ public class NativeAudio: CAPPlugin, CAPBridgedPlugin {
+         self.fadeMusic = false
+ 
+         do {
+-            try self.session.setCategory(AVAudioSession.Category.playback)
++            // Yum Yum: play through the silent switch, but mix with other audio (never pause the person's music)
++            try self.session.setCategory(AVAudioSession.Category.playback, options: [.mixWithOthers])
+             try self.session.setActive(false)
+         } catch {
+             print("Failed to set session category")
+@@ -53,7 +54,9 @@ public class NativeAudio: CAPPlugin, CAPBridgedPlugin {
+             if call.getBool(Constant.FocusAudio, false) {
+                 try self.session.setCategory(AVAudioSession.Category.playback)
+             } else {
+-                try self.session.setCategory(AVAudioSession.Category.ambient)
++                // Yum Yum: was .ambient, which the silent switch mutes. .playback + .mixWithOthers plays even on
++                // silent, never stops other apps' music and never shows up as "now playing".
++                try self.session.setCategory(AVAudioSession.Category.playback, options: [.mixWithOthers])
+             }
+         } catch {
+             print("Failed to set setCategory audio")

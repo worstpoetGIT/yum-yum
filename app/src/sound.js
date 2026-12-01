@@ -1,6 +1,7 @@
-// Splash sounds (our own recordings in public/sfx). On the phone they go through the native audio plugin in
-// "ambient" mode: they mix with whatever music is playing, never pause it, never show up as media, and stay
-// silent when the silent switch is on. In a browser they use Web Audio (browsers need a tap before any sound).
+// Splash sounds (public/sfx). On the phone they go through the native audio plugin, patched (patches/) so that on
+// iPhone they play even with the silent switch on, while mixing with whatever music is playing: they never pause it
+// and never show up as media. On Android they use the media volume, which silent mode doesn't mute.
+// In a browser they use Web Audio (browsers need a tap before any sound).
 import { Capacitor } from '@capacitor/core'
 
 const FILES = { shatter: 'sfx/shatter.wav', bell: 'sfx/bell.wav' }
@@ -12,7 +13,7 @@ let readyPromise = null
 async function prepare() {
   if (Capacitor.isNativePlatform()) {
     const { NativeAudio } = await import('@capacitor-community/native-audio')
-    await NativeAudio.configure({ focus: false, fade: false }).catch(() => {}) // focus:false = ambient, mixes with music
+    await NativeAudio.configure({ focus: false, fade: false }).catch(() => {}) // focus:false = playback + mix with others (patched)
     for (const [id, path] of Object.entries(FILES)) {
       await NativeAudio.preload({ assetId: id, assetPath: `public/${path}`, audioChannelNum: 1, isUrl: false, volume: VOLUME[id] }).catch(() => {})
     }
