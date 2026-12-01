@@ -7,7 +7,9 @@
 // (.cta) and the tab bar, and the splash's drawings (bakeSplash). The theme changing rebakes everything.
 
 const NS = 'http://www.w3.org/2000/svg'
-const DPR = Math.min(3, window.devicePixelRatio || 1)
+import { Z } from './fit.js'
+// pixels per layout unit: the screen's density times the app's zoom (fit.js), capped
+const dpr = () => Math.min(3.5, (window.devicePixelRatio || 1) * Z)
 const cache = new Map() // hash -> Promise<url>
 const done = new Map() // hash -> url, for swapping in synchronously before the next paint
 const warm = new Set() // decoded pictures kept alive so their bitmaps stay ready
@@ -126,7 +128,7 @@ function drawing(inner, box, px, el, filter = 'rough') {
   const key = `${filter}|${inner}|${allVars}|${size}|${box}`
   return { key, url: () => memo(key, () => {
     const px0 = x - w * PAD, py0 = y - h * PAD, pw = w * (1 + 2 * PAD), ph = h * (1 + 2 * PAD)
-    const W = Math.round(size * DPR * (1 + 2 * PAD)), H = Math.round(W * ph / pw)
+    const W = Math.round(size * dpr() * (1 + 2 * PAD)), H = Math.round(W * ph / pw)
     const svg = `<svg xmlns="${NS}" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${px0} ${py0} ${pw} ${ph}" width="${W}" height="${H}">` +
       `<defs>${filterDefs()}${syms}</defs><g style="${allVars}" filter="url(#${filter})"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none"/>${inner}</g></svg>`
     return rasterize(svg, W, H)
@@ -145,7 +147,8 @@ function bakeD(svg) {
   // ("46%" is not 46 pixels: that baked the recipe page's dish at a quarter size), else data-px. When it later shows
   // bigger than it was baked, the ResizeObserver below bakes it again, sharp.
   const cw = getComputedStyle(svg).width
-  const px = Math.max(svg.getBoundingClientRect().width, cw.endsWith('px') ? parseFloat(cw) : 0, +svg.dataset.px || 0) || 72
+  // layout units (unzoomed): engines differ on whether getBoundingClientRect includes zoom, so take it out
+  const px = Math.max(svg.getBoundingClientRect().width / Z, cw.endsWith('px') ? parseFloat(cw) : 0, +svg.dataset.px || 0) || 72
   svg._bpx = Math.max(16, Math.ceil(px / 16) * 16)
   if (!seenD.has(svg)) { seenD.add(svg); sizeWatch.observe(svg) }
   const d = drawing(inner, vb, px, svg.firstElementChild || svg)
@@ -169,7 +172,8 @@ function bakeD(svg) {
 // ---------- shaped buttons and the tab bar: a hand-drawn filled shape behind the text
 
 function bakeShape(el) {
-  const r = el.getBoundingClientRect()
+  // layout size (offsetWidth ignores zoom and transforms: the shape is drawn in the same units)
+  const r = { width: el.offsetWidth, height: el.offsetHeight }
   if (!r.width || !r.height) return
   const cs = getComputedStyle(el)
   // the fill, resolved to a real colour
@@ -191,7 +195,7 @@ function bakeShape(el) {
   if (ready(key)) return put(ready(key))
   memo(key, () => {
     // the filter region (see #roughUI) reaches 3% / 8% past the shape
-    const mx = w * 0.04, my = h * 0.1, W = Math.round((w + 2 * mx) * DPR), H = Math.round((h + 2 * my) * DPR)
+    const mx = w * 0.04, my = h * 0.1, W = Math.round((w + 2 * mx) * dpr()), H = Math.round((h + 2 * my) * dpr())
     const svg = `<svg xmlns="${NS}" viewBox="${-mx} ${-my} ${w + 2 * mx} ${h + 2 * my}" width="${W}" height="${H}"><defs>${filterDefs()}</defs>` +
       `<rect width="${w}" height="${h}" rx="${rad}" fill="${fill}" filter="url(#roughUI)"/></svg>`
     return rasterize(svg, W, H)

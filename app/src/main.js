@@ -10,6 +10,7 @@ import '@fontsource/gochi-hand/400.css'
 import '@fontsource/patrick-hand/400.css'
 import '@fontsource/caveat/600.css'
 import './style.css'
+import { Z } from './fit.js'
 import spriteHtml from './sprite.html?raw'
 import { Capacitor } from '@capacitor/core'
 import { api, uploadVideo } from './api.js'
@@ -659,7 +660,7 @@ async function boot() {
     // keyboard over the page (capacitor.config: resize none): the page stays full screen, screens just end above it
     const { Keyboard } = await import('@capacitor/keyboard')
     const root = document.documentElement
-    Keyboard.addListener('keyboardWillShow', ({ keyboardHeight }) => { root.style.setProperty('--kb', keyboardHeight + 'px'); root.classList.add('kb'); setTimeout(() => document.activeElement?.scrollIntoView?.({ block: 'nearest' }), 280) })
+    Keyboard.addListener('keyboardWillShow', ({ keyboardHeight }) => { root.style.setProperty('--kb', keyboardHeight / Z + 'px'); root.classList.add('kb'); setTimeout(() => document.activeElement?.scrollIntoView?.({ block: 'nearest' }), 280) })
     Keyboard.addListener('keyboardWillHide', () => { root.style.setProperty('--kb', '0px'); root.classList.remove('kb') })
   }
   applyTheme(); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', applyTheme)
