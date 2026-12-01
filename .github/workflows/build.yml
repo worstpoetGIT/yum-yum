@@ -63,6 +63,8 @@ jobs:
         working-directory: app
         env: { VITE_API_BASE: "${{ vars.YUMYUM_API_BASE }}" }
         run: npm ci && npx vite build && npx cap sync ios
+      - name: Clear stale Swift package downloads (some runner images ship a half-written cache that breaks resolving Capacitor)
+        run: rm -rf ~/Library/Caches/org.swift.swiftpm ~/Library/org.swift.swiftpm
       - name: Build the unsigned .ipa
         working-directory: app
         run: ./build-ios.sh
