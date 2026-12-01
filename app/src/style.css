@@ -19,6 +19,7 @@ input,textarea{font:inherit;color:inherit}
 h1,h2,h3{font-weight:500;margin:0;letter-spacing:-.005em}
 .muted{color:var(--muted)}
 svg.d{filter:url(#rough);overflow:visible}  /* every sketch drawing gets the hand-drawn wobble */
+svg.d.baked{filter:none}  /* ...drawn once into a picture (bake.js), so moving it costs nothing */
 .ln{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
 body{display:flex;justify-content:center;align-items:center}
@@ -295,9 +296,11 @@ button:active{transform:scale(.95)}
 :where(.cta,.btn2,.go,.addRow button,.rb,.plus,.chip,.servPill,.colorDot,.pasteBox,.noteRow,.rcard,.card,.nutri,.err,.field,.stp i,.srow .ck,.invite,.handbox){
   position:relative;isolation:isolate;border:0!important;background:transparent!important;
   --hb:var(--tint)}
-:where(.cta,.btn2,.go,.addRow button,.rb,.plus,.chip,.servPill,.colorDot,.pasteBox,.noteRow,.rcard,.card,.nutri,.err,.field,.stp i,.srow .ck,.invite,.handbox)::before{
+:where(.cta)::before{
   content:"";position:absolute;inset:0;border-radius:inherit;background:var(--hb);
   filter:url(#roughUI);z-index:-1;pointer-events:none}
+/* baked (bake.js): the same crayon shape as a picture, sized to include the wobble that reaches past the edges */
+.cta.baked::before,.tabs.baked::before{filter:none;background:var(--hbImg) 0 0/100% 100% no-repeat;inset:-10% -4%;border-radius:0}
 :root{--tint:color-mix(in oklab,var(--ink) 7%,var(--paper));--tint2:color-mix(in oklab,var(--ink) 12%,var(--paper))}
 html[data-theme=dark]{--tint:color-mix(in oklab,var(--ink) 11%,var(--paper));--tint2:color-mix(in oklab,var(--ink) 18%,var(--paper))}
 /* Only the main action buttons (Sign in / Send code, Save recipe and the other big .cta) have a shape. Everything
@@ -347,4 +350,6 @@ html.splashing,html.splashing body{background:#f2efe9!important}
 #splash.out{opacity:0;pointer-events:none}
 #splash svg{width:100%;height:100%;display:block;overflow:visible}
 #sp>g:not(#floorSh){filter:url(#rough)}
+/* once its drawings are baked pictures (bake.js) the groups need no live filter: each frame just moves pictures */
+#sp.baked>g{filter:none}
 #title .gl{fill-opacity:0;stroke-opacity:0}

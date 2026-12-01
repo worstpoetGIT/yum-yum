@@ -17,6 +17,7 @@ import * as data from './data.js'
 import { db } from './db.js'
 import { EXTRA_SYMBOLS, coverFor, coverSymbol, ingredientIcon } from './icons.js'
 import { addSketches, ensureSymbol, sk } from './sketch.js'
+import { startBaking, rebakeAll, loadBaked } from './bake.js'
 import { clearToken, getToken, lastEmail, rememberEmail, setToken } from './session.js'
 import { runSplash } from './splash.js'
 import { haptic } from './haptics.js'
@@ -42,6 +43,7 @@ function applyColour(el, entry) {
 function applyTheme() {
   const dark = matchMedia('(prefers-color-scheme:dark)').matches
   document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  rebakeAll()
   $('meta[name=theme-color]').content = dark ? '#000' : getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() || '#f2efe9'
 }
 
@@ -160,10 +162,12 @@ function bindCards(root, items) {
     c.onclick = () => openSaved(item)
   })
 }
+/** Sets markup only when it changed: going back to a list doesn't rebuild (and re-lay-out) every card. */
+const setHTML = (el, html) => { if (el._html !== html) { el.innerHTML = html; el._html = html } }
 async function renderHome() {
   const items = await data.recipes()
   $('#count').textContent = items.length ? `${items.length} saved` : ''
-  $('#homeGrid').innerHTML = items.length ? items.slice(0, 6).map(cardHTML).join('') : '<div class="empty-home">Your saved recipes show up here.</div>'
+  setHTML($('#homeGrid'), items.length ? items.slice(0, 6).map(cardHTML).join('') : '<div class="empty-home">Your saved recipes show up here.</div>')
   bindCards($('#homeGrid'), items)
   if (data.me?.quota) $('#quotaTxt').textContent = `${data.me.quota.remaining} left today`
   updBadge()
@@ -172,7 +176,7 @@ async function renderSaved() {
   const all = await data.recipes()
   const cats = ['All', 'Veg', 'Non-veg', ...new Set(all.map((i) => i.data.recipe.category))]
   if (!cats.includes(filter)) filter = 'All'
-  $('#chipRow').innerHTML = cats.map((c) => `<button class="chip ${c === filter ? 'on' : ''}" data-f="${esc(c)}">${c === 'Veg' ? vd(true) + ' ' : c === 'Non-veg' ? vd(false) + ' ' : ''}${esc(c)}</button>`).join('')
+  setHTML($('#chipRow'), cats.map((c) => `<button class="chip ${c === filter ? 'on' : ''}" data-f="${esc(c)}">${c === 'Veg' ? vd(true) + ' ' : c === 'Non-veg' ? vd(false) + ' ' : ''}${esc(c)}</button>`).join(''))
   $('#chipRow').querySelectorAll('.chip').forEach((c) => (c.onclick = () => { filter = c.dataset.f; renderSaved() }))
   const q = $('#search').value.trim().toLowerCase()
   const list = all.filter((i) => {
@@ -184,7 +188,7 @@ async function renderSaved() {
     return [r.title, r.cuisine, ...(r.tags || []), ...r.ingredients.map((g) => g.name)].join(' ').toLowerCase().includes(q)
   })
   $('#count2').textContent = `${all.length} saved`
-  $('#savedGrid').innerHTML = list.length ? list.map(cardHTML).join('') : '<div class="empty-home">Nothing matches.</div>'
+  setHTML($('#savedGrid'), list.length ? list.map(cardHTML).join('') : '<div class="empty-home">Nothing matches.</div>')
   bindCards($('#savedGrid'), list)
 }
 $('#search').oninput = () => renderSaved()
@@ -500,9 +504,17 @@ $('#delAccount').onclick = async () => {
 
 // ---------- start
 async function startSignedIn() {
-  try { await data.loadMe() } catch (e) { if (e.code === 'signed_out') return signOut(false) }
-  if (!data.me) { show('signin', false); return }
-  stack = ['home']; show('home', false)
+  // Home is already showing (drawn from this phone's copy, under the splash): check with the server in the
+  // background, never in front of the person. Only a first sign-in (nothing on the phone yet) waits for it.
+  const shown = $('#home.on') && data.me
+  const online = data.loadMe().catch((e) => { if (e.code === 'signed_out') signOut(false); return null })
+  if (!shown) {
+    await online
+    if (!data.me) { show('signin', false); return }
+    stack = ['home']; show('home', false)
+  } else online.then((m) => { if (m && $('.screen.on')?.id === 'home') renderHome() })
+  await online
+  if (!data.me) return
   await data.moveShopToFamily() // repairs lists made before joining a family (idempotent)
   syncNow().catch(() => {})
 }
@@ -516,6 +528,8 @@ onSynced(async () => {
 async function boot() {
   document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${spriteHtml.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')}<defs>${EXTRA_SYMBOLS}</defs></svg>`)
   addSketches(document.body.firstElementChild)
+  await loadBaked() // pictures baked on earlier launches
+  startBaking()
   if (Capacitor.isNativePlatform()) {
     const { StatusBar } = await import('@capacitor/status-bar')
     StatusBar.hide().catch(() => {}) // minimalist mode, always on: no clock, signal or battery over the app
@@ -525,11 +539,13 @@ async function boot() {
   }
   applyTheme(); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', applyTheme)
   const splash = runSplash()
-  const ready = (await signedIn()) ? data.loadMe({ online: false }).catch(() => null) : null
+  const isIn = await signedIn()
+  // the first screen is drawn while the splash still covers it, so the splash fades straight into it (no blank)
+  if (isIn && (await data.loadMe({ online: false }).catch(() => null))) { stack = ['home']; show('home', false, 'none'); renderSaved() } // the Recipes tab too, so its first open is instant
+  else if (!isIn) { stack = ['signin']; show('signin', false, 'none') }
   await splash
   applyTheme()
-  if (await signedIn()) await startSignedIn(); else { stack = ['signin']; show('signin', false) }
-  await ready
+  if (isIn) await startSignedIn()
   setInterval(() => { if (!document.hidden) syncSoon(0) }, 60000)
 }
 boot()

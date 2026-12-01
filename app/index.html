@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#f2efe9">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self'; connect-src 'self' %VITE_API_BASE%; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self'; connect-src 'self' %VITE_API_BASE%; script-src 'self'">
 <title>Yum Yum</title>
 </head>
 <body>
@@ -97,7 +97,7 @@
   </div>
 </section>
 
-<nav class="tabbar" id="tabbar">
+<nav class="tabbar" id="tabbar" style="display:none">
   <svg class="loop" viewBox="0 0 340 70" preserveAspectRatio="none"><path d="M44 9C112 2 246 2 306 11C338 17 343 50 304 61C236 71 104 69 42 62C7 57 1 22 40 11C76 3 134 3 182 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
   <div class="tabs">
     <button class="tab on" data-go="home" aria-label="Home"><svg viewBox="0 0 24 24"><path class="ln" d="M3.6 11.2 12 3.8l8.4 7.3M5.6 9.6V20h4.6v-5.6h3.6V20h4.6V9.6"/></svg></button>
@@ -163,7 +163,7 @@
       <h1 id="rTitle"></h1>
       <div class="crumb" id="crumbTxt"></div>
       <button class="colorDot" id="colorBtn"><i></i>Colour</button>
-      <svg class="hero-ic d" id="heroIc" viewBox="0 0 200 200"></svg>
+      <svg class="hero-ic d" id="heroIc" viewBox="0 0 200 200" data-px="200"></svg>
     </div>
     <div class="servRow"><h3>Ingredients</h3><button class="servPill" id="servPill"></button></div>
     <div class="acts"><button class="btn-add" id="addAll"><svg viewBox="0 0 24 24"><path class="ln" d="M12 5v14M5 12h14"/></svg>Add all to the grocery list</button></div>

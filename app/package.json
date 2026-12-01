@@ -1,7 +1,7 @@
 {
   "name": "yum-yum-app",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.2.2",
   "type": "module",
   "description": "Yum Yum phone app (iPhone + Android): paste a cooking video, get the full recipe",
   "scripts": {

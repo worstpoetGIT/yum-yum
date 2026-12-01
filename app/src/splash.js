@@ -4,6 +4,7 @@ import splashHtml from './splash.html?raw'
 import { sound } from './sound.js'
 
 import { spot } from './sketch.js'
+import { bakeSplash } from './bake.js'
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)]
 const clamp01 = (x) => Math.max(0, Math.min(1, x)), eo = (t) => 1 - Math.pow(1 - clamp01(t), 3), ei = (t) => Math.pow(clamp01(t), 2)
 const seg = (t, a, b) => clamp01((t - a) / (b - a))
@@ -86,9 +87,9 @@ function frame(ts){
   if(t>T.end&&!sp.done){endSplash();return}
   sp.raf=requestAnimationFrame(frame);
 }
-function playSplash(){
+function playSplash(rebuild=true){
   cancelAnimationFrame(sp.raf);sp.done=false;sp.fired={};UT.forEach(u=>u.hits=0);
-  $('#splash').classList.remove('out');buildSplash();$$('#title .gl').forEach(gp=>{gp.style.strokeOpacity=0;gp.style.fillOpacity=0});
+  $('#splash').classList.remove('out');if(rebuild)buildSplash();$$('#title .gl').forEach(gp=>{gp.style.strokeOpacity=0;gp.style.fillOpacity=0});
   $('#flameG').setAttribute('opacity',0);$('#panG').setAttribute('opacity',0);$('#plateG').setAttribute('opacity',0);
   sp.fixed=null;const m=location.hash.match(/^#t=([\d.]+)/);if(m){sp.fixed=parseFloat(m[1]);frame(0);return}
   sp.start=performance.now()+120;sp.raf=requestAnimationFrame(frame);
@@ -103,6 +104,7 @@ export function runSplash() {
     if (matchMedia('(prefers-reduced-motion:reduce)').matches) { $('#splash').remove(); document.documentElement.classList.remove('splashing'); return resolve() }
     sp.onDone = resolve
     buildSplash()
-    Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 500))]).then(() => sound.ready()).then(playSplash)
+    // drawings baked into pictures first (bake.js), so the ~7 s of motion only moves pictures
+    Promise.all([Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 500))]).then(() => sound.ready()), bakeSplash($('#sp'))]).then(() => playSplash(false))
   })
 }
