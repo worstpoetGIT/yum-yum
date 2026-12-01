@@ -357,3 +357,19 @@ test('older recipes get their picture described in one call; nonsense answers ar
   assert.equal((await t.app.inject({ method: 'POST', url: '/v1/recipe/pictures', payload: { recipes: [{ id: 'x', title: 'y' }] } })).statusCode, 401)
   await t.close()
 })
+
+test('a read that fails with a request id answers the error and never brings the server down', async () => {
+  let unhandled = null
+  const onUnhandled = (e) => { unhandled = e }
+  process.on('unhandledRejection', onUnhandled)
+  const p = new FakeProvider(goodRaw({ is_recipe: false }))
+  const t = await makeApp({ provider: p })
+  const r = await t.app.inject({ method: 'POST', url: '/v1/recipe/note', headers: H(), payload: { text: 'This is a shopping list, not a recipe at all: milk, bread, eggs, soap.', rid: 'rid-fail-0001' } })
+  assert.equal(r.statusCode, 422, r.body)
+  await new Promise((res) => setTimeout(res, 50))
+  assert.equal(unhandled, null, String(unhandled))
+  const again = await t.app.inject({ method: 'GET', url: '/v1/recipe/job/rid-fail-0001', headers: H() })
+  assert.equal(again.statusCode, 422) // the same answer, kept for the app to collect
+  process.off('unhandledRejection', onUnhandled)
+  await t.close()
+})

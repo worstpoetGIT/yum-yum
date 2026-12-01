@@ -71,10 +71,12 @@ export async function buildApp({ config, store, provider, fetchPage, igFetch, ma
     const k = `${userId}:${rid}`
     if (!jobs.has(k)) {
       const p = run()
-      // waited on by whoever asks. A broken upload (not an answer from us) is forgotten, so sending it again starts over
-      p.catch((e) => { if (!(e instanceof HttpError)) jobs.delete(k) })
       jobs.set(k, { p, at: now })
-      p.finally(() => { const j = jobs.get(k); if (j) j.at = Date.now() })
+      // One handler for both outcomes, so a failed read is never an unhandled rejection (that stops the whole server).
+      // Results are kept 30 minutes from when they finish. A broken upload (not an answer from us) is forgotten,
+      // so sending it again starts over.
+      const settle = (e) => { const j = jobs.get(k); if (!j) return; j.at = Date.now(); if (e && !(e instanceof HttpError)) jobs.delete(k) }
+      p.then(() => settle(), settle)
     }
     return jobs.get(k).p
   }

@@ -140,7 +140,7 @@ $('#verify').onclick = async () => {
 }
 async function signOut(local = true) {
   try { if (local) await api('/v1/auth/logout', { method: 'POST' }) } catch {}
-  await clearToken(); await db.clear()
+  await clearToken(); await db.clear(); localStorage.removeItem('yy-pending-read')
   stack = ['signin']; signinStep(false); show('signin', false)
 }
 
@@ -238,10 +238,12 @@ async function sendRead(extra, used) {
     ? api('/v1/recipe/note', { method: 'POST', body: { text: pending.text, makes: pending.makes, used, rid: pending.rid } })
     : api('/v1/recipe/link', { method: 'POST', body: { url: pending.url, used, rid: pending.rid, ...extra } })
 }
-async function readSurvivingLock(extra, used) {
+async function readSurvivingLock(extra, used, resuming = false) {
   away = document.hidden
-  try { return await sendRead(extra, used) } catch (e) {
-    if (e.code !== 'offline' || !(away || document.hidden)) throw e
+  if (!resuming) {
+    try { return await sendRead(extra, used) } catch (e) {
+      if (e.code !== 'offline' || !(away || document.hidden)) throw e
+    }
   }
   for (let tries = 0; ; tries++) {
     await visible()
@@ -258,12 +260,27 @@ async function readSurvivingLock(extra, used) {
     }
   }
 }
-async function readRecipe(extra = {}) {
+// A read in progress is remembered on the phone (not videos: the file can't be kept), so if iOS closes the app while
+// the phone is locked, the next start goes straight back to it. Forgotten when it ends, either way, or after 30 min.
+const PENDING_KEY = 'yy-pending-read'
+const rememberRead = (extra) => { if (pending.kind !== 'video') localStorage.setItem(PENDING_KEY, JSON.stringify({ kind: pending.kind, url: pending.url, text: pending.text, makes: pending.makes, rid: pending.rid, extra, at: Date.now() })) }
+const forgetRead = () => localStorage.removeItem(PENDING_KEY)
+async function resumeRead() {
+  let p = null
+  try { p = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null') } catch {}
+  if (!p || Date.now() - p.at > 30 * 60000 || !['note', 'link'].includes(p.kind)) return forgetRead()
+  const { extra = {}, ...rest } = p
+  pending = rest
+  readRecipe(extra, true)
+}
+async function readRecipe(extra = {}, resuming = false) {
   loadingSteps(pending.kind); show('loading')
-  pending.rid = rid() // a new id for every read asked for (a retry after an error is a new read)
+  if (!resuming) pending.rid = rid() // a new id for every read asked for (a retry after an error is a new read)
+  rememberRead(extra)
   try {
     const used = await usedSwatches()
-    const r = await readSurvivingLock(extra, used)
+    const r = await readSurvivingLock(extra, used, resuming)
+    forgetRead()
     clearInterval(loadingSteps.t)
     if (data.me?.quota) data.me.quota.remaining = r.remaining
     const entry = { recipe: r.recipe, swatch: r.recipe.swatch, source: r.source, source_url: pending.kind === 'link' ? pending.url : null, stomachs: r.recipe.base_servings, overrides: {} }
@@ -271,7 +288,7 @@ async function readRecipe(extra = {}) {
     if (pending.kind === 'note') { $('#noteText').value = ''; $('#noteServ').value = 4; growNote() }
     if (pending.kind === 'link') $('#url').value = ''
     openStomach({ entry, item: null })
-  } catch (e) { showError(e) }
+  } catch (e) { forgetRead(); showError(e) }
 }
 $('#pasteBtn').onclick = async () => {
   try {
@@ -659,7 +676,8 @@ async function startSignedIn() {
     await online
     if (!data.me) { show('signin', false); return }
     stack = ['home']; show('home', false)
-  } else online.then((m) => { if (m && $('.screen.on')?.id === 'home') renderHome() })
+  }
+  if (localStorage.getItem(PENDING_KEY)) { stack = ['home']; resumeRead() } // iOS closed the app mid-read: carry on else online.then((m) => { if (m && $('.screen.on')?.id === 'home') renderHome() })
   await online
   if (!data.me) return
   await data.moveShopToFamily() // repairs lists made before joining a family (idempotent)
