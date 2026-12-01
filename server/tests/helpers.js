@@ -48,10 +48,10 @@ export class FakeMailer {
 }
 
 let current = null
-export async function makeApp({ provider, fetchPage, cfg = {}, mailer = new FakeMailer() } = {}) {
+export async function makeApp({ provider, fetchPage, igFetch = fakeInstagram(), cfg = {}, mailer = new FakeMailer() } = {}) {
   const config = { ...loadConfig({}), deviceDailyLimit: 5, ...cfg }
   const store = new Store(':memory:')
-  const app = await buildApp({ config, store, provider: provider || new FakeProvider(goodRaw()), fetchPage, mailer })
+  const app = await buildApp({ config, store, provider: provider || new FakeProvider(goodRaw()), fetchPage, igFetch, mailer })
   const auth = createAuth({ store, mailer, config })
   current = { auth, tokens: {}, users: {} }
   return { app, store, config, mailer, close: async () => { await app.close(); store.close() } }
@@ -65,3 +65,24 @@ export const H = (name = 'device-aaaa1111') => {
 /** The user id behind a named test person. */
 export const uid = (name = 'device-aaaa1111') => { H(name); return current.users[name] }
 export const YT = 'https://youtu.be/dQw4w9WgXcQ'
+
+/** A stand-in for instagram.com: share links redirect to reels; each reel's embed page carries the given caption. */
+export function fakeInstagram(reels = {
+  RECIPE1: '✨Egg Curry✨ Ingredients: • Eggs- 4 • Onions- 2 • Turmeric- 1/2 Tsp • Chilli powder- 1 Tsp • Oil- 2 Tbsp. Boil the eggs, fry onions, add spices, simmer 10 min. #eggcurry',
+  TITLEONLY: 'Dosa Chicken',
+}, shares = { SHARE1: 'RECIPE1', SHARE2: 'TITLEONLY' }) {
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  return async (url) => {
+    const u = new URL(url)
+    const share = u.pathname.match(/^\/share\/([^/]+)/)
+    if (share) {
+      const code = shares[share[1]]
+      return { status: code ? 302 : 404, ok: false, headers: new Headers(code ? { location: `https://www.instagram.com/reel/${code}/?x=1` } : {}), text: async () => '' }
+    }
+    const reel = u.pathname.match(/^\/reel\/([^/]+)\/embed/)
+    const cap = reel && reels[reel[1]]
+    if (cap == null) return { status: 404, ok: false, headers: new Headers(), text: async () => '' }
+    const html = `<div class="Caption"><a class="CaptionUsername" href="#">somecook</a><br/><br/>${esc(cap)}<div class="CaptionComments">View all 12 comments</div></div>`
+    return { status: 200, ok: true, headers: new Headers(), text: async () => html }
+  }
+}

@@ -1,3 +1,4 @@
+import { captionHasRecipe, fetchReelCaption, resolveReel } from './instagram.js'
 import { createHash } from 'node:crypto'
 import { HttpError } from './errors.js'
 import { isEnglishNote, supportedCode, SUPPORTED } from './languages.js'
@@ -9,7 +10,7 @@ import { fetchPage as realFetchPage } from './web.js'
 
 const sha = (s) => createHash('sha256').update(s).digest('hex')
 
-export function createPipeline({ store, provider, config, fetchPage = realFetchPage }) {
+export function createPipeline({ store, provider, config, fetchPage = realFetchPage, igFetch = fetch }) {
   const system = systemPrompt()
 
   /** Ask the LLM; if the answer breaks a rule, show it the problems once and ask again. */
@@ -45,10 +46,20 @@ export function createPipeline({ store, provider, config, fetchPage = realFetchP
   async function sourceParts({ info, caption }) {
     if (info.type === 'youtube') return { parts: [{ file_data: { file_uri: info.canonical } }, { text: linkInstruction('youtube') }], cacheKey: sha(info.canonical) }
     if (info.type === 'instagram') {
-      if (!caption || caption.trim().length < 20) {
-        throw new HttpError(422, 'needs_caption', 'Instagram does not let apps read reels. Share the reel to Yum Yum, or paste its caption with the link.')
+      // pasted by the person (the fallback): use it as given
+      if (caption && caption.trim().length >= 20) {
+        return { parts: [{ text: `${linkInstruction('instagram')}\n\nCaption:\n${caption.slice(0, 6000)}` }], cacheKey: sha('ig:' + caption.trim()) }
       }
-      return { parts: [{ text: `${linkInstruction('instagram')}\n\nCaption:\n${caption.slice(0, 6000)}` }], cacheKey: sha('ig:' + caption.trim()) }
+      // otherwise read it ourselves from the reel's public embed page
+      const code = await resolveReel(info.canonical, igFetch)
+      const found = await fetchReelCaption(code, igFetch)
+      if (!captionHasRecipe(found.caption)) {
+        const said = found.caption.replace(/#\S+/g, '').trim().slice(0, 80)
+        throw new HttpError(422, 'reel_no_recipe', said
+          ? `This reel’s caption only says “${said}”, with no ingredients or steps, and Instagram never lets apps see the video itself. If you have the recipe, paste it below.`
+          : 'This reel has no caption, and Instagram never lets apps see the video itself. If you have the recipe, paste it below.')
+      }
+      return { parts: [{ text: `${linkInstruction('instagram')}\n\nCaption:\n${found.caption.slice(0, 6000)}` }], cacheKey: sha('igr:' + code) }
     }
     const page = await fetchPage(info.canonical)
     const structured = page.jsonld ? `\n\nStructured recipe data (schema.org):\n${JSON.stringify(page.jsonld).slice(0, 20000)}` : ''

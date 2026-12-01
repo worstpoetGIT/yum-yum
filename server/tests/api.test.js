@@ -104,12 +104,28 @@ test('not a recipe', async () => {
   await t.close()
 })
 
-test('Instagram needs the caption, then works from it', async () => {
+test('Instagram: the caption is read automatically from a share link, no pasting', async () => {
   const t = await makeApp()
-  const none = await post(t.app, '/v1/recipe/link', { url: 'https://www.instagram.com/reel/ABC123/' })
-  assert.equal(none.statusCode, 422)
-  assert.equal(none.json().error.code, 'needs_caption')
+  const r = await post(t.app, '/v1/recipe/link', { url: 'https://www.instagram.com/share/SHARE1' })
+  assert.equal(r.statusCode, 200)
+  assert.equal(r.json().source, 'instagram')
+  await t.close()
+})
+
+test('Instagram: a reel whose caption is only a title is refused honestly, not invented, and costs nothing', async () => {
+  const t = await makeApp()
+  const r = await post(t.app, '/v1/recipe/link', { url: 'https://www.instagram.com/share/SHARE2' })
+  assert.equal(r.statusCode, 422)
+  assert.equal(r.json().error.code, 'reel_no_recipe')
+  assert.match(r.json().error.message, /Dosa Chicken/)
   assert.equal(t.store.remaining(uid(), 5), 5)
+  const gone = await post(t.app, '/v1/recipe/link', { url: 'https://www.instagram.com/reel/NOPE404/' })
+  assert.equal(gone.json().error.code, 'instagram_private')
+  await t.close()
+})
+
+test('Instagram: a pasted caption still works as the fallback', async () => {
+  const t = await makeApp()
   const ok = await post(t.app, '/v1/recipe/link', { url: 'https://www.instagram.com/reel/ABC123/', caption: '3 eggs, 1 onion, turmeric, chilli. Boil eggs, fry onion, add spices, simmer.' })
   assert.equal(ok.statusCode, 200)
   assert.equal(ok.json().source, 'instagram')

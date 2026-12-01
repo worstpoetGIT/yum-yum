@@ -7,14 +7,14 @@ import { createHouseholds } from './households.js'
 import { createPipeline } from './pipeline.js'
 import { createSync } from './sync.js'
 
-export async function buildApp({ config, store, provider, fetchPage, mailer = null, logger = false }) {
+export async function buildApp({ config, store, provider, fetchPage, igFetch, mailer = null, logger = false }) {
   const app = Fastify({ logger, bodyLimit: 2 * 1024 * 1024, trustProxy: config.trustProxy })
   await app.register(rateLimit, { max: 120, timeWindow: '1 minute' })
   await app.register(cors, { origin: (origin, cb) => cb(null, !origin || config.corsOrigins.includes(origin)), methods: ['GET', 'POST', 'PATCH', 'DELETE'], allowedHeaders: ['authorization', 'content-type'], maxAge: 86400 })
   const auth = createAuth({ store, mailer, config })
   const households = createHouseholds({ store })
   const sync = createSync({ store, households })
-  const pipeline = createPipeline({ store, provider, config, fetchPage })
+  const pipeline = createPipeline({ store, provider, config, fetchPage, igFetch })
 
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof HttpError) return reply.status(err.status).send({ error: { code: err.code, message: err.message, ...err.extra } })

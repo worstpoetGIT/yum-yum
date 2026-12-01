@@ -193,23 +193,26 @@ $('#search').oninput = () => renderSaved()
 let pending = null // { kind:'link'|'note', url?, text?, makes? }
 const usedSwatches = async () => (await data.recipes()).map((i) => i.data.swatch).filter(Boolean)
 function loadingSteps(kind) {
-  const steps = kind === 'note' ? ['Reading your note', 'Tidying the quantities', 'Working out nutrition'] : ['Opening the link', 'Watching and listening', 'Writing every step in English', 'Working out nutrition']
+  const ig = kind === 'link' && /instagram\.com|instagr\.am/i.test(pending?.url || '')
+  const steps = kind === 'note' ? ['Reading your note', 'Tidying the quantities', 'Working out nutrition'] : ig ? ['Opening the reel', 'Reading its caption', 'Writing every step in English', 'Working out nutrition'] : ['Opening the link', 'Watching and listening', 'Writing every step in English', 'Working out nutrition']
   $('#stepsBox').innerHTML = steps.map((s) => `<div class="stp"><i></i><span>${s}</span></div>`).join('')
   const els = $$('.stp'); let i = 0
   clearInterval(loadingSteps.t)
   els[0].classList.add('on')
   loadingSteps.t = setInterval(() => { if (i < els.length - 1) { els[i].classList.add('done'); i++; els[i].classList.add('on') } }, kind === 'note' ? 5000 : 12000)
 }
-const ERR_TITLE = { language_not_supported: 'Language not detected', needs_caption: 'Instagram needs the caption', daily_limit: 'That’s today’s recipes', busy_today: 'Busy today', offline: 'No connection', not_a_recipe: 'No recipe found', note_not_english: 'English only, for now' }
+const ERR_TITLE = { language_not_supported: 'Language not detected', needs_caption: 'Instagram needs the caption', reel_no_recipe: 'No recipe in this reel', instagram_private: 'Can’t open that reel', instagram_unreachable: 'Instagram didn’t answer', daily_limit: 'That’s today’s recipes', busy_today: 'Busy today', offline: 'No connection', not_a_recipe: 'No recipe found', note_not_english: 'English only, for now' }
 function showError(e) {
   clearInterval(loadingSteps.t)
   $('#errTitle').textContent = ERR_TITLE[e.code] || 'Something went wrong'
   let msg = e.message
   if (e.code === 'language_not_supported') msg = `I heard ${e.extra.detected || 'a language'} I don’t know yet. For now: ${(e.extra.supported || []).join(', ')}.`
   $('#errMsg').textContent = msg
-  $('#captionBox').hidden = e.code !== 'needs_caption'
-  $('#errBack').textContent = e.code === 'needs_caption' ? 'Cancel' : 'Go back'
-  $('#errBack').classList.toggle('ghost', e.code === 'needs_caption')
+  const paste = ['needs_caption', 'reel_no_recipe'].includes(e.code) // the fallback only: normally the caption is read for you
+  $('#captionBox').hidden = !paste
+  $('#caption').placeholder = e.code === 'reel_no_recipe' ? 'Paste the recipe here, if you have it' : 'Paste the reel’s caption here'
+  $('#errBack').textContent = paste ? 'Cancel' : 'Go back'
+  $('#errBack').classList.toggle('ghost', paste)
   show('error')
 }
 async function readRecipe(extra = {}) {
@@ -310,7 +313,8 @@ async function drawRecipe() {
   $('#stepsList').innerHTML = r.steps.map((st) => `<li><div><b>${esc(st.title)}</b><p>${stepText(st.text)}</p></div></li>`).join('')
   drawNutrition()
   const src = e.source_url ? `From <a href="${esc(e.source_url)}" target="_blank" rel="noopener">${esc(e.source_url)}</a>. ` : e.source === 'note' ? 'From your note. ' : ''
-  $('#recipeFoot').innerHTML = `${src}${r.language_code === 'zxx' ? 'No speech in the video: read from what was shown on screen.' : `Detected language: ${esc(r.language_name)}.`}`
+  const how = e.source === 'instagram' ? 'Read from the reel’s caption (Instagram never shares the video itself), so steps the caption doesn’t spell out follow how the dish is usually made. ' : ''
+  $('#recipeFoot').innerHTML = `${src}${how}${r.language_code === 'zxx' ? 'No speech in the video: read from what was shown on screen.' : `Detected language: ${esc(r.language_name)}.`}`
   drawDock()
 }
 function editAmount(b) {
