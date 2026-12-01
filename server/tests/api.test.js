@@ -238,3 +238,14 @@ test('a silent video (no speech, no on-screen text) is accepted and labelled "No
     await t.close()
   }
 })
+
+test('a video with only background music (nobody talks) is accepted even if its on-screen text is Korean', async () => {
+  const t = await makeApp({ provider: new FakeProvider(goodRaw({ someone_talks: false, language_code: 'ko', language_name: 'Korean' })) })
+  const r = await post(t.app, '/v1/recipe/link', { url: YT })
+  assert.equal(r.statusCode, 200)
+  assert.deepEqual([r.json().recipe.language_code, r.json().recipe.language_name], ['zxx', 'No speech'])
+  await t.close()
+  const t2 = await makeApp({ provider: new FakeProvider(goodRaw({ someone_talks: true, language_code: 'ko', language_name: 'Korean' })) })
+  assert.equal((await post(t2.app, '/v1/recipe/link', { url: YT })).json().error.code, 'language_not_supported')
+  await t2.close()
+})

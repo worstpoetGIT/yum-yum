@@ -10,6 +10,7 @@ export const RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
     is_recipe: B,
+    someone_talks: { ...B, description: 'Video: true only if a human voice talks or narrates (background music, song lyrics, humming and sound effects do not count). Written text sources: true.' },
     language_code: { ...S, description: 'ISO 639-1 code of the language actually spoken or written in the source, e.g. te, hi, ta, kn, ml, en' },
     language_name: { ...S, description: 'English name of that language' },
     title: S,
@@ -53,7 +54,7 @@ export const RESPONSE_SCHEMA = {
     swatch_preferences: { type: 'ARRAY', items: { ...S, enum: SWATCHES } },
     font_mood: { ...S, enum: FONT_MOODS },
   },
-  required: ['is_recipe', 'language_code', 'language_name', 'title', 'base_servings', 'servings_estimated', 'time_minutes', 'veg', 'category', 'cuisine', 'tags', 'source_actions', 'ingredients', 'steps', 'swatch_preferences', 'font_mood'],
+  required: ['is_recipe', 'someone_talks', 'language_code', 'language_name', 'title', 'base_servings', 'servings_estimated', 'time_minutes', 'veg', 'category', 'cuisine', 'tags', 'source_actions', 'ingredients', 'steps', 'swatch_preferences', 'font_mood'],
 }
 // the model writes fields in this order, so it lists every action BEFORE it writes the steps
 RESPONSE_SCHEMA.propertyOrdering = Object.keys(RESPONSE_SCHEMA.properties)
@@ -141,7 +142,7 @@ export function validateRecipe(raw) {
   return {
     errors, warnings,
     recipe: {
-      title, language_code: str(raw.language_code).toLowerCase(), language_name: str(raw.language_name),
+      title, someone_talks: raw.someone_talks !== false, language_code: str(raw.language_code).toLowerCase(), language_name: str(raw.language_name),
       base_servings: base, servings_estimated: raw.servings_estimated === true, time_minutes: Math.round(time), veg: raw.veg, category,
       cuisine: str(raw.cuisine), tags, ingredients, steps, action_count: actions.length,
       swatch_preferences, font_mood: FONT_MOODS.includes(raw.font_mood) ? raw.font_mood : 'elegant',
