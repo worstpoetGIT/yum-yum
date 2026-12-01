@@ -19,6 +19,7 @@ import { EXTRA_SYMBOLS, coverFor, coverSymbol, ingredientIcon } from './icons.js
 import { addSketches, ensureSymbol, sk } from './sketch.js'
 import { clearToken, getToken, lastEmail, rememberEmail, setToken } from './session.js'
 import { runSplash } from './splash.js'
+import { haptic } from './haptics.js'
 import { onSynced, syncNow, syncSoon } from './sync.js'
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)]
@@ -57,10 +58,22 @@ handInputs()
 
 // ---------- navigation
 let stack = ['home']
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches
 const TABS = ['home', 'saved', 'shop', 'family']
-function show(id, push = true) {
-  $$('.screen').forEach((s) => s.classList.remove('on'))
-  $(`#${id}`).classList.add('on')
+/** how: 'fwd' (deeper: slides in from the right), 'back' (slides back out), 'tab' (crossfade), 'none' */
+function show(id, push = true, how = push ? 'fwd' : 'tab') {
+  const prev = $('.screen.on'), next = $(`#${id}`)
+  if (prev !== next) {
+    $$('.screen.leaving').forEach((x) => x.classList.toggle('leaving', false))
+    if (prev && how !== 'none' && !REDUCED) {
+      prev.dataset.anim = how
+      prev.classList.toggle('on', false); prev.classList.toggle('leaving', true)
+      setTimeout(() => prev.classList.toggle('leaving', false), 420)
+    } else if (prev) prev.classList.toggle('on', false)
+    next.dataset.anim = REDUCED ? 'none' : how
+    next.classList.add('on', 'entering')
+    clearTimeout(next.enterT); next.enterT = setTimeout(() => next.classList.toggle('entering', false), 900)
+  }
   if (push && stack[stack.length - 1] !== id) stack.push(id)
   $('#tabbar').style.display = TABS.includes(id) ? 'flex' : 'none'
   $$('.tab').forEach((t) => t.classList.toggle('on', t.dataset.go === id))
@@ -70,12 +83,17 @@ function back() {
   stack.pop()
   let p = stack[stack.length - 1] || 'home'
   while (['loading', 'error'].includes(p)) { stack.pop(); p = stack[stack.length - 1] || 'home' }
-  show(p, false)
+  show(p, false, 'back')
 }
 $$('[data-back]').forEach((b) => (b.onclick = back))
-$$('.tab').forEach((t) => (t.onclick = () => { stack = [t.dataset.go]; show(t.dataset.go, false) }))
-$$('[data-close]').forEach((b) => (b.onclick = () => $$('.sheet').forEach((s) => s.classList.remove('on'))))
-$$('.sheet').forEach((s) => (s.onclick = (e) => { if (e.target === s) s.classList.remove('on') }))
+$$('.tab').forEach((t) => (t.onclick = () => { if ($('.screen.on')?.id === t.dataset.go) return; haptic(); stack = [t.dataset.go]; show(t.dataset.go, false, 'tab') }))
+function closeSheet(sh) {
+  if (!sh.classList.contains('on')) return
+  sh.classList.add('closing')
+  setTimeout(() => sh.classList.toggle('on', false) || sh.classList.toggle('closing', false), REDUCED ? 0 : 260)
+}
+$$('[data-close]').forEach((b) => (b.onclick = () => $$('.sheet').forEach(closeSheet)))
+$$('.sheet').forEach((sh) => (sh.onclick = (e) => { if (e.target === sh) closeSheet(sh) }))
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2000) }
 
 // ---------- quantities
@@ -230,20 +248,24 @@ $('#noteGo').onclick = () => {
 // ---------- how many stomachs
 let cur = null // { entry, item } : item is the saved db item, or null for a fresh recipe
 function openStomach(c) { cur = c; $('#stomTitle').textContent = c.entry.recipe.title; drawStomach(); show('stom') }
-function drawStomach() {
-  const n = cur.entry.stomachs, r = cur.entry.recipe, fill = Math.min(1, n / 8), y = 128 - fill * 104
+function drawStomach(bump = false) {
+  const n = cur.entry.stomachs, r = cur.entry.recipe, fill = Math.max(0.06, Math.min(1, n / 8))
   $('#bigNum').textContent = n % 1 ? n.toFixed(1) : n
+  if (bump) { const el = $('#bigNum'); el.classList.toggle('pop', false); void el.offsetWidth; el.classList.add('pop') }
   $('#bigWord').textContent = n === 1 ? 'stomach' : 'stomachs'
   const P = 'M44 10C44 22 54 24 60 30C80 30 100 40 102 70C104 108 80 128 54 124C28 120 16 100 24 78C30 62 46 60 46 46C46 36 38 30 44 10Z'
-  $('#stomSvg').innerHTML = `<defs><clipPath id="sc"><rect x="0" y="${y}" width="120" height="${140 - y}"/></clipPath></defs>
-    <g clip-path="url(#sc)"><path d="${P}" fill="color-mix(in oklab,var(--danger) 30%,var(--paper))"/></g><path d="${P}" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-linejoin="round"/>
+  // drawn once; after that only the fill moves, so it rises and falls smoothly
+  if (!$('#stomSvg .stomFill')) $('#stomSvg').innerHTML = `<defs><clipPath id="sc"><path d="${P}"/></clipPath></defs>
+    <rect class="stomFill" clip-path="url(#sc)" x="0" y="20" width="120" height="108" fill="color-mix(in oklab,var(--danger) 30%,var(--paper))"/>
+    <path d="${P}" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-linejoin="round"/>
     <circle cx="64" cy="72" r="2.6" fill="var(--ink)"/><circle cx="84" cy="74" r="2.6" fill="var(--ink)"/><path d="M66 90Q76 98 86 90" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-linecap="round"/>`
+  $('#stomSvg .stomFill').style.transform = `scaleY(${fill})`
   $('#qchips').innerHTML = [1, 2, 2.5, 3, 4, 6].map((v) => `<button class="chip ${v === n ? 'on' : ''}" data-v="${v}">${v}</button>`).join('')
-  $$('#qchips .chip').forEach((c) => (c.onclick = () => { cur.entry.stomachs = +c.dataset.v; drawStomach() }))
+  $$('#qchips .chip').forEach((c) => (c.onclick = () => { haptic(); cur.entry.stomachs = +c.dataset.v; drawStomach(true) }))
   $('#stomHint').textContent = r.servings_estimated ? `The video didn’t say; it looks like it feeds about ${r.base_servings}. Halves count.` : `The original feeds ${r.base_servings}. Halves count: one light eater? Try 2.5.`
 }
-$('#minus').onclick = () => { cur.entry.stomachs = Math.max(0.5, cur.entry.stomachs - 0.5); drawStomach() }
-$('#plus').onclick = () => { cur.entry.stomachs = Math.min(50, cur.entry.stomachs + 0.5); drawStomach() }
+$('#minus').onclick = () => { haptic(); cur.entry.stomachs = Math.max(0.5, cur.entry.stomachs - 0.5); drawStomach(true) }
+$('#plus').onclick = () => { haptic(); cur.entry.stomachs = Math.min(50, cur.entry.stomachs + 0.5); drawStomach(true) }
 $('#stomGo').onclick = async () => { if (cur.item) cur.item = await data.updateRecipe(cur.item, { stomachs: cur.entry.stomachs }); openRecipe() }
 
 // ---------- the recipe
@@ -325,17 +347,17 @@ function drawDock() {
   const shared = cur.item.scope.startsWith('h:')
   $('#recipeDock').innerHTML = `${fam && !shared ? '<button class="cta" id="shareFam">Share with family</button>' : `<span class="cta ghost">${shared ? 'In your family' : 'Saved'} ✓</span>`}<button class="btn2" id="delRecipe">Delete</button>`
   if ($('#shareFam')) $('#shareFam').onclick = async () => { cur.item = await data.shareRecipe(cur.item); toast(`Shared with ${fam.name}`); drawDock() }
-  $('#delRecipe').onclick = async () => { if (!confirm('Delete this recipe?')) return; await data.deleteRecipe(cur.item); toast('Deleted'); stack = ['saved']; show('saved', false) }
+  $('#delRecipe').onclick = async () => { if (!confirm('Delete this recipe?')) return; haptic('medium'); await data.deleteRecipe(cur.item); toast('Deleted'); stack = ['saved']; show('saved', false, 'back') }
 }
 async function saveCurrent() {
   cur.item = await data.saveRecipe(cur.entry)
-  toast('Saved'); drawDock(); renderHome()
+  haptic('success'); toast('Saved'); drawDock(); renderHome()
 }
 async function addLines(lines) {
   if (!cur.item) await saveCurrent() // the shopping list points at a saved recipe
   const f = cur.entry.stomachs / cur.entry.recipe.base_servings
   const n = await data.addToShop(lines.map((g) => ({ key: g.key, name: g.name, unit: g.unit, qty: g.qty * f, icon: ingredientIcon(g.name) })), cur.entry.recipe.title, cur.item.id)
-  toast(n ? `Added ${n} to the shopping list` : 'Updated for your stomachs'); updBadge()
+  haptic(n ? 'success' : 'light'); toast(n ? `Added ${n} to the shopping list` : 'Updated for your stomachs'); updBadge()
 }
 $('#addAll').onclick = async () => { await addLines(cur.entry.recipe.ingredients); drawRecipe() }
 
@@ -371,12 +393,12 @@ async function renderShop() {
   $('#shopList').innerHTML = !items.length ? '<div class="empty">Nothing here yet.<br>Tap + on a recipe, or type an item above.</div>'
     : (todo.length ? `<div class="shead"><h3>To buy</h3><span class="muted">${todo.length}</span></div>${todo.map(row).join('')}` : '')
     + (got.length ? `<div class="shead"><h3>In the basket</h3><button class="btn2" id="clearDone">Clear</button></div>${got.map(row).join('')}` : '')
-  $$('#shopList .ck').forEach((b) => (b.onclick = async () => { await data.toggleShop(items.find((i) => i.id === b.dataset.id)); renderShop(); updBadge() }))
+  $$('#shopList .ck').forEach((b) => (b.onclick = async () => { haptic(); await data.toggleShop(items.find((i) => i.id === b.dataset.id)); renderShop(); updBadge() }))
   $$('#shopList .rm').forEach((b) => (b.onclick = async () => { await data.removeShop(items.find((i) => i.id === b.dataset.id)); renderShop(); updBadge() }))
   if ($('#clearDone')) $('#clearDone').onclick = async () => { for (const i of got) await data.removeShop(i); renderShop() }
   updBadge()
 }
-$('#shopAdd').onclick = async () => { const v = $('#shopIn').value.trim(); if (!v) return; await data.addManual(v); $('#shopIn').value = ''; renderShop() }
+$('#shopAdd').onclick = async () => { const v = $('#shopIn').value.trim(); if (!v) return; haptic(); await data.addManual(v); $('#shopIn').value = ''; renderShop() }
 $('#shopIn').onkeydown = (e) => { if (e.key === 'Enter') $('#shopAdd').click() }
 
 // ---------- family & account
