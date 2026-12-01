@@ -624,6 +624,32 @@ $('#delAccount').onclick = async () => {
 }
 
 // ---------- start
+// ---------- pictures for recipes saved before the reader described them: asked for once each, 20 at a time
+let backfilling = false
+async function backfillPictures() {
+  if (backfilling) return
+  backfilling = true
+  try {
+    const tried = JSON.parse(localStorage.getItem('yy-pic-tried') || '{}')
+    const todo = (await data.recipes()).filter((i) => !i.data.recipe.picture && !tried[i.id]).slice(0, 60)
+    let changed = false
+    for (let k = 0; k < todo.length; k += 20) {
+      const batch = todo.slice(k, k + 20)
+      const r = await api('/v1/recipe/pictures', { method: 'POST', timeoutMs: 60000, body: { recipes: batch.map((i) => {
+        const x = i.data.recipe
+        return { id: String(i.id).slice(0, 64), title: String(x.title).slice(0, 120), category: String(x.category || '').slice(0, 40), cuisine: String(x.cuisine || '').slice(0, 60), ingredients: (x.ingredients || []).map((g) => String(g.name).slice(0, 120)).slice(0, 60) }
+      }) } })
+      for (const i of batch) {
+        tried[i.id] = 1
+        const pic = r.pictures?.[String(i.id).slice(0, 64)]
+        if (pic) { await data.updateRecipe(i, { recipe: { ...i.data.recipe, picture: pic } }); changed = true }
+      }
+      localStorage.setItem('yy-pic-tried', JSON.stringify(tried))
+    }
+    if (changed) { const on = $('.screen.on')?.id; if (on === 'home') renderHome(); if (on === 'saved') renderSaved() }
+  } catch { /* offline or busy: tried again next start */ } finally { backfilling = false }
+}
+
 async function startSignedIn() {
   // Home is already showing (drawn from this phone's copy, under the splash): check with the server in the
   // background, never in front of the person. Only a first sign-in (nothing on the phone yet) waits for it.
@@ -637,7 +663,7 @@ async function startSignedIn() {
   await online
   if (!data.me) return
   await data.moveShopToFamily() // repairs lists made before joining a family (idempotent)
-  syncNow().catch(() => {})
+  syncNow().catch(() => {}).then(backfillPictures)
 }
 // the server ended this session (expired, signed out elsewhere, account deleted): back to sign-in, never stale screens
 window.addEventListener('yy-signed-out', () => { if ($('.screen.on')?.id !== 'signin') signOut(false) })

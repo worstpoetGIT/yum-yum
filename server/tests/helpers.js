@@ -31,6 +31,10 @@ export class FakeProvider {
   async uploadVideo(path, mimeType, size) { this.uploads = [...(this.uploads || []), { path, mimeType, size }]; return { name: 'files/fake1', uri: 'https://example.invalid/files/fake1', mimeType, seconds: this.videoSeconds ?? 60 } }
   async deleteFile(name) { this.deleted = [...(this.deleted || []), name] }
   async generate(args) {
+    if (args.schema?.title === 'pictures') {
+      this.pictureCalls = (this.pictureCalls || 0) + 1
+      return { pictures: JSON.parse(args.parts[0].text).map((r) => ({ id: r.id, form: /sandwich/i.test(r.title) ? 'sandwich' : 'spaceship', main: 'veg', colour: 'green', cheese: true })) }
+    }
     if (args.schema?.title === 'food_matches') {
       this.matchCalls.push(args)
       return { matches: JSON.parse(args.parts[0].text).map((i) => ({ key: i.key, id: i.options[0].id })) }

@@ -13,6 +13,7 @@ import { createHouseholds } from './households.js'
 import { createPipeline } from './pipeline.js'
 import { computeNutrition, loadFoods, matchIngredients } from './nutrition.js'
 import { createSync } from './sync.js'
+import { PIC_COLOURS, PIC_FORMS, PIC_MAINS, RESPONSE_SCHEMA } from './recipe.js'
 
 export async function buildApp({ config, store, provider, fetchPage, igFetch, mailer = null, logger = false }) {
   const app = Fastify({ logger, bodyLimit: 2 * 1024 * 1024, trustProxy: config.trustProxy })
@@ -138,6 +139,31 @@ export async function buildApp({ config, store, provider, fetchPage, igFetch, ma
     }
     if (fresh.length) for (const [k, f] of await matchIngredients(provider, { ingredients: fresh })) matches.set(k, f)
     return { nutrition: computeNutrition({ ingredients: ings, base_servings: req.body.base_servings }, matches) }
+  })
+
+  // pictures for recipes saved before the reader described them: one small call for up to 20 recipes, from their
+  // names and ingredients. Doesn't use up a recipe.
+  const PIC_SCHEMA = {
+    type: 'OBJECT', title: 'pictures',
+    properties: { pictures: { type: 'ARRAY', items: { type: 'OBJECT', properties: { id: { type: 'STRING' }, ...RESPONSE_SCHEMA.properties.picture.properties }, required: ['id', 'form', 'main', 'colour', 'cheese'] } } },
+    required: ['pictures'],
+  }
+  app.post('/v1/recipe/pictures', {
+    config: { rateLimit: { max: 6, timeWindow: '1 minute' } },
+    schema: body({ recipes: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'object', properties: { id: { type: 'string', maxLength: 64 }, title: { type: 'string', maxLength: 120 }, category: { type: 'string', maxLength: 40 }, cuisine: { type: 'string', maxLength: 60 }, ingredients: { type: 'array', maxItems: 60, items: { type: 'string', maxLength: 120 } } }, required: ['id', 'title'] } } }, ['recipes']),
+  }, async (req) => {
+    user(req)
+    const res = await provider.generate({
+      system: 'For each recipe, describe how the finished dish looks as it is served, for a small drawing. form is what the dish IS (a palak sandwich is a sandwich; biryani, pulao and fried rice are rice; roasts, fries, kebabs and dry sabzi are dry_plate; vada, pakora, bajji, bonda, cutlet are fried_snack; samosa and kachori are samosa; roti, paratha, naan, puri are flatbread). main is the main ingredient you would see ("none" when nothing stands out; cheese is not paneer). colour is the colour of its gravy, filling or main part. cheese is true when cheese shows. Answer for every id.',
+      schema: PIC_SCHEMA,
+      parts: [{ text: JSON.stringify(req.body.recipes) }],
+    })
+    const out = {}
+    for (const p of res?.pictures || []) {
+      if (!req.body.recipes.some((r) => r.id === p?.id) || !PIC_FORMS.includes(p.form)) continue
+      out[p.id] = { form: p.form, main: PIC_MAINS.includes(p.main) ? p.main : 'none', colour: PIC_COLOURS.includes(p.colour) ? p.colour : 'red', cheese: p.cheese === true }
+    }
+    return { pictures: out }
   })
 
   // ---- families

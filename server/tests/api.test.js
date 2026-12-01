@@ -344,3 +344,16 @@ test('the model describes the dish picture; a bad description is dropped, never 
   assert.equal(validateRecipe(goodRaw({ picture: { form: 'spaceship', main: 'veg', colour: 'green' } })).recipe.picture, null)
   assert.equal(validateRecipe(goodRaw()).recipe.picture, null) // older answers without one still work
 })
+
+test('older recipes get their picture described in one call; nonsense answers are dropped; nothing charged', async () => {
+  const p = new FakeProvider(goodRaw())
+  const t = await makeApp({ provider: p })
+  const before = t.store.remaining(uid(), 50)
+  const r = await t.app.inject({ method: 'POST', url: '/v1/recipe/pictures', headers: H(), payload: { recipes: [{ id: 'a1', title: 'Palak Corn Cheese Sandwich', ingredients: ['Spinach', 'Cheese'] }, { id: 'b2', title: 'Mystery' }] } })
+  assert.equal(r.statusCode, 200, r.body)
+  assert.deepEqual(r.json().pictures, { a1: { form: 'sandwich', main: 'veg', colour: 'green', cheese: true } })
+  assert.equal(p.pictureCalls, 1)
+  assert.equal(t.store.remaining(uid(), 50), before)
+  assert.equal((await t.app.inject({ method: 'POST', url: '/v1/recipe/pictures', payload: { recipes: [{ id: 'x', title: 'y' }] } })).statusCode, 401)
+  await t.close()
+})
