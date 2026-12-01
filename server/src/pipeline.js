@@ -31,6 +31,8 @@ export function createPipeline({ store, provider, config, fetchPage = realFetchP
   }
 
   function checkLanguage(recipe) {
+    // a silent video with no on-screen text has no language to refuse: the recipe comes from what is shown
+    if (/^(zxx|none|und)$/i.test(recipe.language_code || '') || /^no speech/i.test(recipe.language_name || '')) return { ...recipe, language_code: 'zxx', language_name: 'No speech' }
     const code = supportedCode(recipe.language_code) || supportedCode(recipe.language_name)
     if (!code) {
       throw new HttpError(422, 'language_not_supported', 'Language not detected.', { detected: recipe.language_name || 'unknown', supported: Object.values(SUPPORTED) })

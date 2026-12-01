@@ -266,7 +266,7 @@ async function drawRecipe() {
   $('#stepsList').innerHTML = r.steps.map((st) => `<li><div><b>${esc(st.title)}</b><p>${stepText(st.text)}</p></div></li>`).join('')
   drawNutrition()
   const src = e.source_url ? `From <a href="${esc(e.source_url)}" target="_blank" rel="noopener">${esc(e.source_url)}</a>. ` : e.source === 'note' ? 'From your note. ' : ''
-  $('#recipeFoot').innerHTML = `${src}Detected language: ${esc(r.language_name)}.`
+  $('#recipeFoot').innerHTML = `${src}${r.language_code === 'zxx' ? 'No speech in the video: read from what was shown on screen.' : `Detected language: ${esc(r.language_name)}.`}`
   drawDock()
 }
 function editAmount(b) {

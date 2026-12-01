@@ -228,3 +228,13 @@ test('when the first model is overloaded the next one answers', async () => {
   const allBusy = new GeminiProvider({ key: 'K', models: ['a', 'b'], retryDelayMs: 0, fetchImpl: async () => ({ status: 429, ok: false, text: async () => '', json: async () => ({}) }) })
   await assert.rejects(allBusy.generate({ system: 's', parts: [] }), { code: 'busy' })
 })
+
+test('a silent video (no speech, no on-screen text) is accepted and labelled "No speech"', async () => {
+  for (const [code, name] of [['zxx', 'No speech'], ['und', 'Unknown'], ['none', 'No speech']]) {
+    const t = await makeApp({ provider: new FakeProvider(goodRaw({ language_code: code, language_name: name })) })
+    const r = await post(t.app, '/v1/recipe/link', { url: YT })
+    assert.equal(r.statusCode, 200, code)
+    assert.deepEqual([r.json().recipe.language_code, r.json().recipe.language_name], ['zxx', 'No speech'])
+    await t.close()
+  }
+})
