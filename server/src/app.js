@@ -57,11 +57,36 @@ export async function buildApp({ config, store, provider, fetchPage, igFetch, ma
   app.delete('/v1/account', { schema: body({ confirm: { type: 'string', maxLength: 254 } }, ['confirm']) }, async (req) => auth.deleteAccount(user(req), req.body.confirm))
 
   // ---- recipes
+  // A read keeps going on the server when the phone locks (iOS freezes the app and drops the connection). Each
+  // read carries a request id (rid) from the app; when the app wakes it asks for that rid's result instead of
+  // starting (and paying for) the same read again. Results stay 30 minutes, in memory.
+  const jobs = new Map() // `${user}:${rid}` -> { p, at }
+  const RID = /^[A-Za-z0-9-]{8,64}$/
+  function job(userId, rid, run) {
+    if (!rid || !RID.test(rid)) return run()
+    const now = Date.now()
+    for (const [k, j] of jobs) if (now - j.at > 30 * 60000) jobs.delete(k)
+    const k = `${userId}:${rid}`
+    if (!jobs.has(k)) {
+      const p = run()
+      // waited on by whoever asks. A broken upload (not an answer from us) is forgotten, so sending it again starts over
+      p.catch((e) => { if (!(e instanceof HttpError)) jobs.delete(k) })
+      jobs.set(k, { p, at: now })
+      p.finally(() => { const j = jobs.get(k); if (j) j.at = Date.now() })
+    }
+    return jobs.get(k).p
+  }
+  app.get('/v1/recipe/job/:rid', { schema: { params: { type: 'object', properties: { rid: { type: 'string', maxLength: 64 } } } } }, async (req) => {
+    const j = jobs.get(`${user(req).id}:${req.params.rid}`)
+    if (!j) throw new HttpError(404, 'no_job', 'That read is not here any more.')
+    return j.p
+  })
   app.get('/v1/quota', async (req) => ({ limit: config.deviceDailyLimit, remaining: store.remaining(user(req).id, config.deviceDailyLimit) }))
-  app.post('/v1/recipe/link', { schema: body({ url: { type: 'string', maxLength: 2000 }, caption: { type: 'string', maxLength: 6000 }, used }, ['url']) },
-    async (req) => pipeline.fromLink({ url: req.body.url, caption: req.body.caption, device: user(req).id, used: req.body.used }))
-  app.post('/v1/recipe/note', { schema: body({ text: { type: 'string', maxLength: 8000 }, makes: { type: 'number', minimum: 0.5, maximum: 50 }, used }, ['text']) },
-    async (req) => pipeline.fromNote({ text: req.body.text, makes: req.body.makes, device: user(req).id, used: req.body.used }))
+  const rid = { type: 'string', maxLength: 64 }
+  app.post('/v1/recipe/link', { schema: body({ url: { type: 'string', maxLength: 2000 }, caption: { type: 'string', maxLength: 6000 }, used, rid }, ['url']) },
+    async (req) => { const d = user(req).id; return job(d, req.body.rid, () => pipeline.fromLink({ url: req.body.url, caption: req.body.caption, device: d, used: req.body.used })) })
+  app.post('/v1/recipe/note', { schema: body({ text: { type: 'string', maxLength: 8000 }, makes: { type: 'number', minimum: 0.5, maximum: 50 }, used, rid }, ['text']) },
+    async (req) => { const d = user(req).id; return job(d, req.body.rid, () => pipeline.fromNote({ text: req.body.text, makes: req.body.makes, device: d, used: req.body.used })) })
 
   // a chosen video arrives as the raw request body (content-type video/*), up to maxVideoBytes
   app.addContentTypeParser(/^video\//, (req, payload, done) => done(null, payload))
@@ -72,22 +97,27 @@ export async function buildApp({ config, store, provider, fetchPage, igFetch, ma
     const declared = Number(req.headers['content-length'] || 0)
     if (declared > config.maxVideoBytes) throw new HttpError(413, 'video_too_big', `That video is too big. Up to ${Math.round(config.maxVideoBytes / 1048576)} MB works.`)
     const used = String(req.query?.used || '').split(',').filter(Boolean).slice(0, 60).map((x) => x.slice(0, 30))
-    const path = join(os.tmpdir(), `yy-${randomUUID()}`)
-    const hash = createHash('sha256')
-    let size = 0
-    try {
-      await streamPipeline(req.body, new Transform({
-        transform(chunk, _, cb) {
-          size += chunk.length
-          if (size > config.maxVideoBytes) return cb(new HttpError(413, 'video_too_big', `That video is too big. Up to ${Math.round(config.maxVideoBytes / 1048576)} MB works.`))
-          hash.update(chunk); cb(null, chunk)
-        },
-      }), fs.createWriteStream(path))
-      if (size < 10000) throw new HttpError(400, 'not_a_video', 'That video is empty.')
-      return await pipeline.fromVideo({ path, size, mimeType, hash: hash.digest('hex'), device: u.id, used })
-    } finally {
-      fs.promises.unlink(path).catch(() => {})
-    }
+    const vrid = String(req.query?.rid || '')
+    // the same video sent again after the phone woke: the first upload is already being read
+    if (RID.test(vrid) && jobs.has(`${u.id}:${vrid}`)) { req.body.resume(); return jobs.get(`${u.id}:${vrid}`).p }
+    return job(u.id, vrid, async () => {
+      const path = join(os.tmpdir(), `yy-${randomUUID()}`)
+      const hash = createHash('sha256')
+      let size = 0
+      try {
+        await streamPipeline(req.body, new Transform({
+          transform(chunk, _, cb) {
+            size += chunk.length
+            if (size > config.maxVideoBytes) return cb(new HttpError(413, 'video_too_big', `That video is too big. Up to ${Math.round(config.maxVideoBytes / 1048576)} MB works.`))
+            hash.update(chunk); cb(null, chunk)
+          },
+        }), fs.createWriteStream(path))
+        if (size < 10000) throw new HttpError(400, 'not_a_video', 'That video is empty.')
+        return await pipeline.fromVideo({ path, size, mimeType, hash: hash.digest('hex'), device: u.id, used })
+      } finally {
+        fs.promises.unlink(path).catch(() => {})
+      }
+    })
   })
 
   // ---- families

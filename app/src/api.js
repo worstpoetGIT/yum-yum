@@ -38,13 +38,13 @@ export async function api(path, { method = 'GET', body, auth = true, timeoutMs =
  * Sends a chosen video (a saved reel or a screen recording) as the raw request body, with upload progress
  * (fetch can't report that, XMLHttpRequest can). onProgress(0..1) while bytes go up; resolves with the recipe.
  */
-export async function uploadVideo(file, { used = [], onProgress = () => {} } = {}) {
+export async function uploadVideo(file, { used = [], rid = '', onProgress = () => {} } = {}) {
   const t = await getToken()
   if (!t) throw new ApiError('signed_out', 'Please sign in.')
   const type = /^video\//.test(file.type) ? file.type : /\.mov$/i.test(file.name || '') ? 'video/quicktime' : 'video/mp4'
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest()
-    x.open('POST', `${API_BASE}/v1/recipe/video?used=${encodeURIComponent(used.join(','))}`)
+    x.open('POST', `${API_BASE}/v1/recipe/video?used=${encodeURIComponent(used.join(','))}&rid=${encodeURIComponent(rid)}`)
     x.setRequestHeader('authorization', `Bearer ${t}`)
     x.setRequestHeader('content-type', type)
     x.timeout = 420000 // upload + Gemini reading a busy video can take a few minutes

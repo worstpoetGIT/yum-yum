@@ -223,14 +223,46 @@ function showError(e) {
   $('#errBack').classList.toggle('ghost', paste)
   show('error')
 }
+// ---------- the phone locking mid-read
+// iOS freezes the app when the phone locks and its connection drops, but the server keeps reading. So a read that
+// fails while the app was away is not "no internet": once the app is back, it collects that read's result by its
+// request id (the server never reads or charges twice), or sends it again if the server never got it.
+let away = false
+document.addEventListener('visibilitychange', () => { if (document.hidden) away = true })
+const visible = () => document.hidden ? new Promise((r) => { const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); r() } }; document.addEventListener('visibilitychange', f) }) : Promise.resolve()
+const rid = () => (crypto.randomUUID ? crypto.randomUUID() : 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12))
+async function sendRead(extra, used) {
+  return pending.kind === 'video' ? sendVideo(pending.file, used)
+    : pending.kind === 'note'
+    ? api('/v1/recipe/note', { method: 'POST', body: { text: pending.text, makes: pending.makes, used, rid: pending.rid } })
+    : api('/v1/recipe/link', { method: 'POST', body: { url: pending.url, used, rid: pending.rid, ...extra } })
+}
+async function readSurvivingLock(extra, used) {
+  away = document.hidden
+  try { return await sendRead(extra, used) } catch (e) {
+    if (e.code !== 'offline' || !(away || document.hidden)) throw e
+  }
+  for (let tries = 0; ; tries++) {
+    await visible()
+    await new Promise((r) => setTimeout(r, 600)) // the network comes back a moment after unlocking
+    away = false
+    try { return await api(`/v1/recipe/job/${pending.rid}`) } catch (e) {
+      if (e.code === 'offline' && (away || document.hidden) && tries < 5) continue // locked again: wait again
+      if (e.code === 'offline' && tries < 2) continue
+      if (e.code !== 'no_job' && e.code !== 'offline') throw e // a real answer (no recipe, daily limit...)
+    }
+    // the server never got it (locked before it was sent): send it again, same id
+    try { return await sendRead(extra, used) } catch (e) {
+      if (e.code !== 'offline' || tries >= 5 || !(away || document.hidden)) throw e
+    }
+  }
+}
 async function readRecipe(extra = {}) {
   loadingSteps(pending.kind); show('loading')
+  pending.rid = rid() // a new id for every read asked for (a retry after an error is a new read)
   try {
     const used = await usedSwatches()
-    const r = pending.kind === 'video' ? await sendVideo(pending.file, used)
-      : pending.kind === 'note'
-      ? await api('/v1/recipe/note', { method: 'POST', body: { text: pending.text, makes: pending.makes, used } })
-      : await api('/v1/recipe/link', { method: 'POST', body: { url: pending.url, used, ...extra } })
+    const r = await readSurvivingLock(extra, used)
     clearInterval(loadingSteps.t)
     if (data.me?.quota) data.me.quota.remaining = r.remaining
     const entry = { recipe: r.recipe, swatch: r.recipe.swatch, source: r.source, source_url: pending.kind === 'link' ? pending.url : null, stomachs: r.recipe.base_servings, overrides: {} }
@@ -268,7 +300,7 @@ $('#noteText').addEventListener('input', growNote)
 // ---------- a chosen video: a reel saved from Instagram, or a screen recording of one
 async function sendVideo(file, used) {
   const first = $('.stp span')
-  const r = await uploadVideo(file, { used, onProgress: (p) => { first.textContent = p < 1 ? `Sending the video · ${Math.round(p * 100)}%` : 'Sending the video' ; if (p >= 1) nextStep() } })
+  const r = await uploadVideo(file, { used, rid: pending.rid, onProgress: (p) => { first.textContent = p < 1 ? `Sending the video · ${Math.round(p * 100)}%` : 'Sending the video' ; if (p >= 1) nextStep() } })
   return r
 }
 function nextStep() {

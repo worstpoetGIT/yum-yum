@@ -299,3 +299,19 @@ test('videos: wrong type, too long, and signed-out are refused', async () => {
   assert.equal((await videoPost(t.app, Buffer.alloc(20000, 2), 'video/mp4', {})).statusCode, 401)
   await t.close()
 })
+
+test('a read survives the phone locking: the same rid never reads twice, and its result can be fetched', async () => {
+  const p = new FakeProvider(goodRaw())
+  const t = await makeApp({ provider: p })
+  const note = { text: 'Egg curry: boil 4 eggs, fry onions, add turmeric and chilli, simmer ten minutes.', rid: 'rid-12345678' }
+  const [a, b] = await Promise.all([1, 2].map(() => t.app.inject({ method: 'POST', url: '/v1/recipe/note', headers: H(), payload: note })))
+  assert.equal(a.statusCode, 200, a.body); assert.equal(b.statusCode, 200)
+  const reads = p.calls.filter((c) => c.schema?.title !== 'food_matches').length
+  assert.equal(reads, 1) // one read for both requests
+  const got = await t.app.inject({ method: 'GET', url: '/v1/recipe/job/rid-12345678', headers: H() })
+  assert.equal(got.statusCode, 200); assert.equal(got.json().recipe.title, a.json().recipe.title)
+  assert.equal((await t.app.inject({ method: 'GET', url: '/v1/recipe/job/rid-unknown1', headers: H() })).statusCode, 404)
+  // someone else can't fetch it
+  assert.equal((await t.app.inject({ method: 'GET', url: '/v1/recipe/job/rid-12345678', headers: H('other-person') })).statusCode, 404)
+  await t.close()
+})
