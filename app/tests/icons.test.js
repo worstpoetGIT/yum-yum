@@ -17,10 +17,26 @@ test('ingredient pictures are right, or a neutral bowl, never a wrong drawing', 
 })
 
 test('covers show the finished dish by name, then by category', () => {
-  assert.equal(coverFor({ title: 'Hyderabadi Chicken Dum Biryani' }), 'd-biryani')
-  assert.equal(coverFor({ title: 'Vegetable Sambar' }), 'd-dal')
-  assert.equal(coverFor({ title: 'Egg Curry' }), 'd-egg')
-  assert.equal(coverFor({ title: 'Kerala Fish Curry', category: 'Curry' }), 'd-curry')
+  assert.equal(coverFor({ title: 'Hyderabadi Chicken Dum Biryani' }), 'c-rice-yellow-chicken')
+  assert.equal(coverFor({ title: 'Vegetable Sambar' }), 'c-bowl-yellow-veg')
+  assert.equal(coverFor({ title: 'Egg Curry' }), 'c-bowl-red-egg')
+  assert.equal(coverFor({ title: 'Kerala Fish Curry', category: 'Curry' }), 'c-bowl-red-fish')
   assert.equal(coverFor({ title: 'Mango Lassi' }), 'd-lassi')
   assert.equal(coverFor({ title: 'Mystery', category: 'Breakfast' }), 'd-plate')
+})
+
+test('the dish picture shows what is really in it', async () => {
+  const { coverFor } = await import('../src/icons.js')
+  const I = (...a) => a.map(([name, grams]) => ({ name, grams }))
+  const c = (title, category, ...ings) => coverFor({ title, category, tags: [], ingredients: I(...ings) })
+  assert.equal(c('Hyderabadi Hara Chicken Curry', 'Curry', ['Coriander leaves', 65], ['Chicken', 500]), 'c-bowl-green-chicken') // not paneer
+  assert.equal(c('Palak Paneer', 'Curry', ['Spinach', 300], ['Paneer', 200]), 'c-bowl-green-paneer')
+  assert.equal(c('Kerala Thick Fish Curry', 'Curry', ['Sole fish', 500]), 'c-bowl-red-fish') // "Kerala" is not "eral" (prawn)
+  assert.equal(c('Mutton Rogan Josh', 'Curry', ['Mutton', 700]), 'c-bowl-red-mutton')
+  assert.equal(c('Chicken Korma', 'Curry', ['Chicken', 600]), 'c-bowl-white-chicken')
+  assert.equal(c('Veg Biryani', 'Rice', ['Basmati rice', 500], ['Carrot', 100]), 'c-rice-yellow-veg') // no chicken legs
+  assert.equal(c('Egg Biryani', 'Rice', ['Basmati rice', 500], ['Eggs', 300]), 'c-rice-yellow-egg')
+  assert.equal(c('Butter Chicken', 'Curry', ['Chicken masala powder', 10], ['Chicken', 600]), 'c-bowl-red-chicken')
+  assert.equal(c('Chicken 65 Fry', 'Starter', ['Chicken', 500]), 'c-plate-dry-chicken') // dry dish: chicken on a plate, not gravy
+  assert.equal(c('Dal Tadka', 'Soup', ['Toor dal', 200]), 'd-dal')
 })

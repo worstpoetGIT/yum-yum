@@ -83,20 +83,101 @@ export function ingredientIcon(name) {
   return 'i-bowl' // honest fallback: "an ingredient in a bowl"
 }
 
-/** The finished dish for the recipe header and cards, by dish name first, then by category. */
+// ---------- the finished dish, assembled from the recipe itself
+// A curry or rice cover is drawn from what is really in it: the gravy colour from the dish, the pieces from its main
+// ingredient (by weight). Never a fixed picture that can be wrong (no paneer in a chicken curry, no chicken in veg
+// biryani).
+const MAINS = [ // [name, test on an ingredient or title]
+  ['chicken', /chicken|murgh|kodi|kozhi/],
+  ['mutton', /mutton|lamb|goat|gosht|keema|mamsam|beef|pork/],
+  ['prawn', /prawn|shrimp|jhinga|royyalu|chemmeen|\beral\b/],
+  ['fish', /fish|\bmeen\b|machli|\bchepa|salmon|\btuna\b|pomfret|surmai|\bbasa\b|\bsole\b/],
+  ['egg', /\beggs?\b|anda|guddu|muttai/],
+  ['paneer', /paneer|cottage cheese|tofu/],
+  ['chana', /chickpea|chana|chole|kabuli|rajma|kidney bean|lobia|black-eyed/],
+  ['potato', /potato|aloo|bangala/],
+  ['veg', /peas|matar|carrot|beans|cauliflower|gobi|capsicum|bell pepper|mixed veg|vegetable|brinjal|eggplant|okra|bhindi|mushroom|corn/],
+]
+export function mainOf(r) {
+  const title = `${r.title || ''}`.toLowerCase()
+  for (const [m, re] of MAINS) if (re.test(title)) return m // the name says it: "Hara Chicken Curry"
+  let best = null, bestG = 0
+  for (const g of r.ingredients || []) {
+    const n = String(g.name || '').toLowerCase()
+    if (/powder|masala|stock|broth|sauce|paste/.test(n)) continue // chicken masala powder is not chicken
+    const hit = MAINS.find(([, re]) => re.test(n))
+    if (hit && (g.grams || 0) >= bestG) { best = hit[0]; bestG = g.grams || 0 }
+  }
+  return best || 'none'
+}
+export function gravyOf(r) {
+  const t = `${r.title || ''} ${(r.tags || []).join(' ')}`.toLowerCase()
+  if (/hara|green|palak|saag|spinach|methi|pudina|mint|coriander|cilantro|pesto/.test(t)) return 'green'
+  if (/korma|kurma|white|shahi|malai|stew|moilee|molee|alfredo|cream/.test(t)) return 'white'
+  if (/\bdal\b|daal|dhal|kadhi|sambar|lentil|yellow|turmeric/.test(t)) return 'yellow'
+  return 'red'
+}
+const GRAVY = { red: ['#c9562a', '#e2874e'], green: ['#4f9a4c', '#7cc070'], white: ['#f3e6c8', '#fffaf0'], yellow: ['#e8b23c', '#f6d27a'] }
+
+// pieces, drawn around (x, y) on a surface
+const cube = (x, y, s = 13) => `<path d="M${x} ${y}l${s} -${s * .45}l${s} ${s * .45}l-${s} ${s * .45}Z" fill="#fffaf0"/><path d="M${x} ${y}v${s * .9}l${s} ${s * .45}v-${s * .9}M${x + s} ${y + s * .45}v${s * .9}l${s}-${s * .45}v-${s * .9}" fill="#f1e6cf"/>`
+const PIECE = {
+  chicken: (x, y, r = 0) => `<g transform="rotate(${r} ${x} ${y})"><path d="M${x - 16} ${y + 1}c0-9 10-13 19-9c5 2 7 6 6 9c-1 4-6 7-13 7c-7 0-12-2-12-7Z" fill="#e3a94a"/><path d="M${x + 8} ${y - 1}l9 -4" stroke-width="4.5"/><path d="M${x + 8} ${y - 1}l9 -4" stroke="#fffaf0" stroke-width="2"/><circle cx="${x + 18}" cy="${y - 6}" r="2.6" fill="#fffaf0" stroke-width="1.6"/><circle cx="${x + 19}" cy="${y - 2.5}" r="2.6" fill="#fffaf0" stroke-width="1.6"/></g>`,
+  mutton: (x, y, r = 0) => `<g transform="rotate(${r} ${x} ${y})"><path d="M${x - 13} ${y - 2}c2-9 18-11 24-4c5 6 1 14-8 15c-9 1-18-2-16-11Z" fill="#6a3a22"/><path d="M${x + 6} ${y - 8}l7-5m-2-2a2.5 2.5 0 1 1 4 3" fill="#fffaf0" stroke-width="2"/></g>`,
+  prawn: (x, y, r = 0) => `<g transform="rotate(${r} ${x} ${y})"><path d="M${x - 12} ${y - 4}c2-8 14-11 21-5c7 6 5 16-3 19c-4 1-7 0-8-2c5 0 9-3 8-8c-1-5-8-7-12-3c-2 2-4 1-6-1Z" fill="#fbe3d2"/><path d="M${x - 2} ${y - 9}l-1 5m7-3l-3 4m6 2l-5 1" fill="none" stroke-width="1.5"/></g>`,
+  fish: (x, y, r = 0) => `<g transform="rotate(${r} ${x} ${y})"><path d="M${x - 15} ${y}c4-8 24-8 30 0c-6 8-26 8-30 0Z" fill="#f4efe6"/><path d="M${x - 4} ${y - 4}c2 3 2 6 0 8m7-8c2 3 2 6 0 8" fill="none" stroke-width="1.6"/></g>`,
+  egg: (x, y, r = 0) => `<g transform="rotate(${r} ${x} ${y})"><ellipse cx="${x}" cy="${y}" rx="15" ry="10" fill="#fffaf0"/><circle cx="${x}" cy="${y}" r="5.5" fill="#f2a523"/></g>`,
+  paneer: (x, y) => cube(x - 13, y - 4),
+  chana: (x, y) => [[0, 0], [9, 3], [-8, 4], [3, -6]].map(([dx, dy]) => `<circle cx="${x + dx}" cy="${y + dy}" r="5" fill="#e2b46a" stroke-width="1.8"/>`).join(''),
+  potato: (x, y) => `<rect x="${x - 9}" y="${y - 7}" width="17" height="14" rx="3" fill="#f6d27a" transform="rotate(12 ${x} ${y})"/>`,
+  veg: (x, y) => `<circle cx="${x - 7}" cy="${y}" r="4.5" fill="#6aa84f" stroke-width="1.8"/><rect x="${x}" y="${y - 6}" width="11" height="10" rx="2" fill="#ef8a2c" stroke-width="1.8"/><circle cx="${x + 4}" cy="${y + 8}" r="4" fill="#6aa84f" stroke-width="1.8"/>`,
+  none: () => '',
+}
+const STEAM2 = '<g fill="none" stroke="var(--ink)" stroke-width="3.4" stroke-linecap="round" opacity=".38"><path d="M76 52C68 42 84 34 76 22"/><path d="M100 46C92 36 108 28 100 16"/><path d="M124 52C116 42 132 34 124 22"/></g>'
+const garnish = (cx, cy, c = '#4fa04a') => `<g fill="${c}" stroke-width="2"><ellipse cx="${cx - 30}" cy="${cy + 2}" rx="6" ry="3" transform="rotate(-30 ${cx - 30} ${cy + 2})"/><ellipse cx="${cx + 34}" cy="${cy - 4}" rx="6" ry="3" transform="rotate(25 ${cx + 34} ${cy - 4})"/></g>`
+
+function bowlCover(gravy, main) {
+  const [g, hi] = GRAVY[gravy]
+  const spots = [[72, 92, -20], [104, 88, 15], [128, 98, -8], [88, 104, 30]]
+  const pieces = main === 'none' ? '' : spots.slice(0, main === 'chana' || main === 'veg' ? 3 : 4).map(([x, y, r]) => PIECE[main](x, y, r)).join('')
+  return `<g ${S3}><path d="M14 92C14 148 52 176 100 176C148 176 186 148 186 92Z" fill="#efe6d6"/><path d="M18 114C42 138 158 138 182 114" fill="none" stroke="${g}" stroke-width="6"/><ellipse cx="100" cy="92" rx="86" ry="28" fill="#f7f1e4"/><ellipse cx="100" cy="94" rx="74" ry="21" fill="${g}"/><path d="M50 96C70 88 86 102 104 94C122 88 136 100 152 94" fill="none" stroke="${hi}" stroke-width="3.5"/>${pieces}${gravy === 'green' ? '<path d="M84 100c8-6 20-6 28 0" fill="none" stroke="#fffaf0" stroke-width="3"/>' : garnish(100, 96)}${STEAM2}</g>`
+}
+function riceCover(rice, main) {
+  const fill = rice === 'yellow' ? '#f1c04a' : '#fbf6ea'
+  const spots = [[78, 92, -18], [120, 96, 20], [100, 118, 5]]
+  // on yellow rice golden chicken disappears: the browned drumstick drawing stands out there
+  const piece = main === 'chicken' ? (x, y, r) => `<use href="#i-chicken" x="${x - 20}" y="${y - 20}" width="40" height="40" transform="rotate(${r} ${x} ${y})"/>` : PIECE[main]
+  const pieces = main === 'none' ? '' : spots.map(([x, y, r]) => piece(x, y, r)).join('')
+  const grains = [[70, 122, -25], [110, 116, 20], [138, 128, -15], [94, 136, 10], [60, 138, 30], [126, 140, -20], [84, 108, 15]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="6" ry="2.8" transform="rotate(${r} ${x} ${y})" fill="#fffaf0" stroke-width="1.6"/>`).join('')
+  return `<g ${S3}><ellipse cx="100" cy="150" rx="90" ry="26" fill="#fff"/><ellipse cx="100" cy="150" rx="72" ry="18" fill="#fbfaf8" stroke="#7d9bc4"/><path d="M34 146C38 100 68 68 100 64C132 68 162 100 166 146C140 164 60 164 34 146Z" fill="${fill}"/>${rice === 'yellow' ? '<g fill="none" stroke="#e78a2a" stroke-width="4"><path d="M54 134C62 112 80 96 98 90"/><path d="M122 152C132 136 144 124 156 120"/></g>' : ''}${grains}${pieces}<use href="#i-mint" x="92" y="54" width="26" height="26"/>${STEAM2}</g>`
+}
+function plateCover(main) {
+  const spots = [[74, 136, -15], [104, 128, 20], [130, 140, -5], [92, 150, 35], [118, 154, 10]]
+  return `<g ${S3}><ellipse cx="100" cy="146" rx="90" ry="26" fill="#fff"/><ellipse cx="100" cy="146" rx="72" ry="18" fill="#fbfaf8" stroke="#7d9bc4"/>${spots.map(([x, y, r]) => PIECE[main](x, y, r)).join('')}${garnish(100, 140)}<g transform="translate(0 48)">${STEAM2}</g></g>`
+}
+/** The symbol markup for a cover id made by coverFor (c-bowl-<gravy>-<main> or c-rice-<colour>-<main>), or null. */
+export function coverSymbol(id) {
+  const m = /^c-(bowl|rice|plate)-([a-z]+)-([a-z]+)$/.exec(id)
+  if (!m || !PIECE[m[3]]) return null
+  const body = m[1] === 'bowl' ? (GRAVY[m[2]] ? bowlCover(m[2], m[3]) : null) : m[1] === 'rice' ? riceCover(m[2], m[3]) : plateCover(m[3])
+  return body && `<symbol id="${id}" viewBox="0 0 200 200">${body}</symbol>`
+}
+
+/** The finished dish for the recipe header and cards. */
 export function coverFor(r) {
   const t = `${r.title || ''} ${(r.tags || []).join(' ')}`.toLowerCase()
-  if (/biryani|biriyani|pulao|pulav|fried rice|pilaf/.test(t)) return 'd-biryani'
   if (/dosa|uttapam|pesarattu/.test(t)) return 'd-dosa'
-  if (/egg curry|egg masala|anda curry|egg gravy/.test(t)) return 'd-egg'
-  if (/palak|saag|spinach|methi (curry|malai)|green curry/.test(t)) return 'd-palak'
-  if (/lassi|shake|smoothie|juice|milkshake|buttermilk|chaas/.test(t)) return 'd-lassi'
+  if (/lassi|shake|smoothie|juice|milkshake|buttermilk|chaas|\bchai\b|\btea\b|coffee/.test(t) || r.category === 'Drinks') return 'd-lassi'
   if (/jamun|rasgulla|ladoo|laddu/.test(t)) return 'd-jamun'
-  if (/sambar|\bdal\b|daal|rasam|lentil|soup|bisi bele|khichdi/.test(t)) return 'd-dal'
-  if (/kheer|payasam|halwa|pudding|dessert|sweet/.test(t)) return 'd-dessert'
+  if (/kheer|payasam|halwa|pudding|dessert|sweet|cake|cookie/.test(t) || r.category === 'Dessert') return 'd-dessert'
   if (/ramen|noodle/.test(t)) return 'd-plate'
-  const byCat = { Rice: 'd-biryani', Curry: 'd-curry', Drinks: 'd-lassi', Dessert: 'd-dessert', Soup: 'd-dal', Breakfast: 'd-plate' }
-  return byCat[r.category] || 'd-plate'
+  const main = mainOf(r)
+  if (/biryani|biriyani|pulao|pulav|fried rice|pilaf|tahari|tehri/.test(t) || r.category === 'Rice') return `c-rice-${/biryani|biriyani|tahari|tehri/.test(t) ? 'yellow' : 'white'}-${main}`
+  if (/sambar|\bdal\b|daal|dhal|rasam|lentil|soup|bisi bele|khichdi/.test(t) && main === 'none') return 'd-dal'
+  if (/curry|masala|korma|kurma|gravy|stew|saag|palak|kadhi|sambar|\bdal\b|daal|dhal|soup|kosha|kassa|chettinad|vindaloo|tikka|butter|makhani|kadai|karahi|do pyaza|rogan|salan|pulusu|kuzhambu|gassi|moilee|molee/.test(t) || ['Curry', 'Soup'].includes(r.category))
+    return `c-bowl-${gravyOf(r)}-${main}`
+  // dry dishes (fry, roast, paratha...): a plate, never a bowl of gravy; with its main ingredient when there is one
+  return main !== 'none' && main !== 'potato' ? `c-plate-dry-${main}` : 'd-plate'
 }
 
 export const iu = (spec) => { const [id, c] = String(spec).split('|'); return `<use href="#${id}"${c ? ` style="--c:${c}"` : ''}/>` }

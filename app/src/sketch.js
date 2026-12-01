@@ -37,6 +37,8 @@ export function sketchSymbol(sym, doc = document) {
   const all = [s, ...s.querySelectorAll('*')]
   for (const el of all) {
     if (!el.isConnected && el !== s && !s.contains(el)) continue // inside something already dropped
+    // a drawing inside a drawing (chicken legs on the biryani) must be the crayon version too
+    if (el.tagName === 'use') { const h = el.getAttribute('href'); if (h && /^#(?!sk-)/.test(h)) el.setAttribute('href', '#sk-' + h.slice(1)) }
     const fill = el.getAttribute('fill'), stroke = el.getAttribute('stroke'), sw = el.getAttribute('stroke-width')
     // drop-shadows (black blobs) and white shine lines mean nothing in a pencil sketch
     if (fill && /^#0{3}(0{3})?$/.test(fill)) { el.remove(); continue }
@@ -75,6 +77,17 @@ export function addSketches(svgRoot) {
     <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.1 0 0 0 1.55" result="tooth"/>
     <feComposite in="drawn" in2="tooth" operator="in"/></filter>`)
   svgRoot.appendChild(defs)
+}
+
+/** Adds a drawing made on demand (an assembled cover) and its crayon twin, once. */
+export function ensureSymbol(id, markup) {
+  if (!markup || document.getElementById('sk-' + id)) return
+  const host = document.getElementById('sk-i-pan').parentNode // the sketches' own defs, inside the sprite
+  const tpl = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  tpl.innerHTML = markup
+  const sym = tpl.firstElementChild
+  host.appendChild(sym)
+  host.appendChild(sketchSymbol(sym))
 }
 
 /** `<use>` for a drawing spec (its colour sorted into a spot ink too) ('i-onion' or 'i-powder|#f0b81c'), in its sketch form. */

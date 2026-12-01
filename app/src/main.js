@@ -15,8 +15,8 @@ import { Capacitor } from '@capacitor/core'
 import { api } from './api.js'
 import * as data from './data.js'
 import { db } from './db.js'
-import { EXTRA_SYMBOLS, coverFor, ingredientIcon } from './icons.js'
-import { addSketches, sk } from './sketch.js'
+import { EXTRA_SYMBOLS, coverFor, coverSymbol, ingredientIcon } from './icons.js'
+import { addSketches, ensureSymbol, sk } from './sketch.js'
 import { clearToken, getToken, lastEmail, rememberEmail, setToken } from './session.js'
 import { runSplash } from './splash.js'
 import { onSynced, syncNow, syncSoon } from './sync.js'
@@ -87,6 +87,8 @@ function fmtQ(q, u) {
   return `${(w || '') + (f ? FR[f] : '') || '¼'} ${u}`
 }
 const stomWord = (n) => `${n % 1 ? n.toFixed(1) : n} ${n === 1 ? 'stomach' : 'stomachs'}`
+/** The finished-dish drawing for a recipe (assembled ones are made the first time they are needed). */
+function cover(r) { const id = coverFor(r); if (id.startsWith('c-')) ensureSymbol(id, coverSymbol(id)); return sk(id) }
 const fmtTime = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`)
 const vd = (v) => `<span class="vd ${v ? 'v' : 'n'}"></span>`
 
@@ -131,7 +133,7 @@ function cardHTML(item) {
     <div class="ttl" style="font-family:${fontFor(r)}">${esc(r.title)}</div>
     <div class="meta">${vd(r.veg)}<span>${fmtTime(r.time_minutes)}</span>${item.scope.startsWith('h:') ? '<span>· family</span>' : ''}</div>
     <div class="bits">${bits.map((b) => `<svg class="d" viewBox="0 0 64 64">${sk(b)}</svg>`).join('')}</div>
-    <svg class="cover d" viewBox="0 0 200 200">${sk(coverFor(r))}</svg></button>`
+    <svg class="cover d" viewBox="0 0 200 200">${cover(r)}</svg></button>`
 }
 function bindCards(root, items) {
   root.querySelectorAll('.rcard').forEach((c) => {
@@ -270,7 +272,7 @@ async function openRecipe() {
   $('#rTitle').style.fontSize = len > 44 ? '24px' : len > 30 ? '28px' : len > 18 ? '32px' : ''
   $('#crumbTxt').textContent = [r.cuisine, r.category].filter(Boolean).join(' • ')
   $('#timePill').innerHTML = `<svg viewBox="0 0 24 24"><circle class="ln" cx="12" cy="12" r="8.5"/><path class="ln" d="M12 7.5V12l3 2"/></svg>${fmtTime(r.time_minutes)}`
-  $('#heroIc').innerHTML = sk(coverFor(r))
+  $('#heroIc').innerHTML = cover(r)
   await drawRecipe(); show('recipe'); $('#recipe .scroll').scrollTop = 0
 }
 async function drawRecipe() {
