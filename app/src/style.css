@@ -35,7 +35,7 @@ body{display:flex;justify-content:center;align-items:center}
 .screen{bottom:var(--kb,0px);transition:bottom .25s var(--ease)}
 html.kb .tabbar{display:none!important}
 .screen.on{z-index:2}.screen.leaving{z-index:1;pointer-events:none}
-.scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:calc(env(safe-area-inset-top) + 22px) 22px calc(env(safe-area-inset-bottom) + 96px);scrollbar-width:none}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:calc(env(safe-area-inset-top) + 22px) 22px 92px;scrollbar-width:none}
 .scroll::-webkit-scrollbar{display:none}
 
 /* header */
@@ -111,7 +111,7 @@ textarea.note{width:100%;min-height:42vh;overflow:hidden;border-radius:24px;bord
 .rcard .bits svg{width:34px;height:34px;opacity:.9}
 
 /* tab bar: icons inside a hand-drawn loop */
-.tabbar{position:absolute;left:0;right:0;bottom:0;height:calc(max(env(safe-area-inset-bottom) - 14px, 4px) + 54px);padding:0 34px max(env(safe-area-inset-bottom) - 14px, 4px);display:flex;align-items:center;justify-content:center;background:var(--paper);z-index:5}
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:68px;padding:0 34px 13px;display:flex;align-items:flex-end;justify-content:center;background:var(--paper);z-index:5}
 .tabbar .loop{position:absolute;left:24px;right:24px;top:10px;height:70px;width:calc(100% - 48px);color:var(--line);pointer-events:none}
 .tabs{position:relative;display:flex;justify-content:space-around;width:100%;max-width:300px;margin-top:-2px}
 .tab{position:relative;width:52px;height:52px;display:grid;place-items:center;color:var(--muted)}
