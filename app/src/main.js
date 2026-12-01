@@ -234,13 +234,19 @@ async function readRecipe(extra = {}) {
     clearInterval(loadingSteps.t)
     if (data.me?.quota) data.me.quota.remaining = r.remaining
     const entry = { recipe: r.recipe, swatch: r.recipe.swatch, source: r.source, source_url: pending.kind === 'link' ? pending.url : null, stomachs: r.recipe.base_servings, overrides: {} }
+    // done with what it was read from: the next note or link starts empty
+    if (pending.kind === 'note') { $('#noteText').value = ''; $('#noteServ').value = 4; growNote() }
+    if (pending.kind === 'link') $('#url').value = ''
     openStomach({ entry, item: null })
   } catch (e) { showError(e) }
 }
 $('#pasteBtn').onclick = async () => {
   try {
-    if (Capacitor.isNativePlatform()) { const { Clipboard } = await import('@capacitor/clipboard'); $('#url').value = (await Clipboard.read()).value || '' }
-    else $('#url').value = await navigator.clipboard.readText()
+    const text = Capacitor.isNativePlatform() ? (await (await import('@capacitor/clipboard')).Clipboard.read()).value || '' : await navigator.clipboard.readText()
+    // a copied screenshot comes through as data:image/...; only a web link belongs here
+    const link = String(text).match(/https?:\/\/[^\s"'<>]+/i)?.[0]
+    if (!link) return toast('Copy a link first')
+    $('#url').value = link
   } catch { $('#url').focus() }
 }
 $('#goLink').onclick = () => {
@@ -251,6 +257,14 @@ $('#goLink').onclick = () => {
 $('#url').onkeydown = (e) => { if (e.key === 'Enter') $('#goLink').click() }
 $('#captionGo').onclick = () => { const c = $('#caption').value.trim(); if (c.length < 20) return $('#caption').focus(); stack.pop(); readRecipe({ caption: c }) }
 $('#goNote').onclick = () => show('note')
+/** The note grows with its text, so the whole page scrolls (no small box scrolling inside itself). */
+function growNote() {
+  const t = $('#noteText'), sc = t.closest('.scroll'), keep = sc.scrollTop
+  t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; sc.scrollTop = keep
+  // keep the line being typed in view above the keyboard
+  if (document.activeElement === t && t.selectionEnd === t.value.length) { const r = t.getBoundingClientRect(), v = sc.getBoundingClientRect(); if (r.bottom > v.bottom - 90) sc.scrollTop += r.bottom - v.bottom + 90 }
+}
+$('#noteText').addEventListener('input', growNote)
 // ---------- a chosen video: a reel saved from Instagram, or a screen recording of one
 async function sendVideo(file, used) {
   const first = $('.stp span')
@@ -536,6 +550,11 @@ async function boot() {
     const { App } = await import('@capacitor/app')
     App.addListener('appStateChange', ({ isActive }) => { if (isActive) { StatusBar.hide().catch(() => {}); syncSoon(300) } })
     App.addListener('backButton', () => { if (stack.length > 1) back(); else App.minimizeApp() })
+    // keyboard over the page (capacitor.config: resize none): the page stays full screen, screens just end above it
+    const { Keyboard } = await import('@capacitor/keyboard')
+    const root = document.documentElement
+    Keyboard.addListener('keyboardWillShow', ({ keyboardHeight }) => { root.style.setProperty('--kb', keyboardHeight + 'px'); root.classList.add('kb'); setTimeout(() => document.activeElement?.scrollIntoView?.({ block: 'nearest' }), 280) })
+    Keyboard.addListener('keyboardWillHide', () => { root.style.setProperty('--kb', '0px'); root.classList.remove('kb') })
   }
   applyTheme(); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', applyTheme)
   const splash = runSplash()

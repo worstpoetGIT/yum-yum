@@ -31,8 +31,11 @@ body{display:flex;justify-content:center;align-items:center}
 @media (max-width:699px){#phone{position:fixed;inset:0;width:auto;height:auto;max-width:none}}
 .screen{position:absolute;inset:0;display:none;flex-direction:column;background:var(--paper);overflow:hidden}
 .screen.on,.screen.leaving{display:flex}
+/* the keyboard slides over the full-screen page; screens end at its top edge (--kb, set by the app) */
+.screen{bottom:var(--kb,0px);transition:bottom .25s var(--ease)}
+html.kb .tabbar{display:none!important}
 .screen.on{z-index:2}.screen.leaving{z-index:1;pointer-events:none}
-.scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:calc(env(safe-area-inset-top) + 22px) 22px 130px;scrollbar-width:none}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:calc(env(safe-area-inset-top) + 22px) 22px calc(env(safe-area-inset-bottom) + 96px);scrollbar-width:none}
 .scroll::-webkit-scrollbar{display:none}
 
 /* header */
@@ -54,7 +57,7 @@ body{display:flex;justify-content:center;align-items:center}
 .field-in:focus,.addRow input:focus,textarea.note:focus,.pasteBox:focus-within{border-color:var(--ink)}
 .field-in::placeholder,.addRow input::placeholder,textarea.note::placeholder,.pasteBox input::placeholder{color:var(--muted);opacity:.85}
 .code-in{letter-spacing:.5em;text-align:center;font-size:26px}
-textarea.note{width:100%;min-height:260px;border-radius:24px;border:1.2px solid var(--line);background:transparent;padding:16px 18px;font-size:18px;line-height:1.5;outline:0;resize:none}
+textarea.note{width:100%;min-height:42vh;overflow:hidden;border-radius:24px;border:1.2px solid var(--line);background:transparent;padding:16px 18px;font-size:18px;line-height:1.5;outline:0;resize:none}
 .pasteBox{border:1.2px solid var(--line);border-radius:99px;padding:5px 5px 5px 18px;display:flex;align-items:center;gap:8px}
 .pasteBox>svg{width:20px;height:20px;color:var(--muted);flex:none}
 .pasteBox input{flex:1;min-width:0;border:0;background:none;outline:0;font-size:17px;height:44px}
@@ -102,12 +105,13 @@ textarea.note{width:100%;min-height:260px;border-radius:24px;border:1.2px solid 
 .rhead h1,.rcard .ttl{font-synthesis:none} /* one-weight hands stay as drawn, never fake-bold */
 .rcard .ttl{font-size:24px;line-height:1.08;max-width:58%;color:var(--ink)}
 .rcard .meta{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--muted);margin-top:4px}
-.rcard .cover{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:118px;height:118px}
+.rcard{overflow:visible}
+.rcard .cover{position:absolute;right:0;top:50%;transform:translateY(-50%);width:118px;height:118px}
 .rcard .bits{display:flex;gap:2px;margin-top:6px}
 .rcard .bits svg{width:34px;height:34px;opacity:.9}
 
 /* tab bar: icons inside a hand-drawn loop */
-.tabbar{position:absolute;left:0;right:0;bottom:0;height:calc(env(safe-area-inset-bottom) + 96px);padding:0 34px calc(env(safe-area-inset-bottom) + 10px);display:flex;align-items:center;justify-content:center;background:linear-gradient(transparent,var(--paper) 40%);z-index:5}
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:calc(max(env(safe-area-inset-bottom) - 14px, 4px) + 54px);padding:0 34px max(env(safe-area-inset-bottom) - 14px, 4px);display:flex;align-items:center;justify-content:center;background:var(--paper);z-index:5}
 .tabbar .loop{position:absolute;left:24px;right:24px;top:10px;height:70px;width:calc(100% - 48px);color:var(--line);pointer-events:none}
 .tabs{position:relative;display:flex;justify-content:space-around;width:100%;max-width:300px;margin-top:-2px}
 .tab{position:relative;width:52px;height:52px;display:grid;place-items:center;color:var(--muted)}
