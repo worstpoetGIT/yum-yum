@@ -5,7 +5,7 @@
   --line:color-mix(in oklab,var(--ink) 30%,transparent); --hair:color-mix(in oklab,var(--ink) 16%,transparent);
   --btn:var(--sBlue); --btnInk:#fff; --danger:var(--sRed); --ok:#2e8b57;
   --accL:.55; --accC:.13;
-  --serif:'EB Garamond',Georgia,serif; --script:'Dancing Script',cursive;
+  --serif:'EB Garamond',Georgia,serif; --script:'Shantell Sans',system-ui,sans-serif;
 }
 html[data-theme=dark]{
   --paper:#000; --card:#0d0c0b; --ink:#efe9df; --muted:#9a948c; --sBlue:#4f6bff; --sRed:#ff5a3c; --sYellow:#f5c02e; --sGreen:#4caf68;
@@ -35,17 +35,17 @@ body{display:flex;justify-content:center;align-items:center}
 
 /* header */
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;min-height:44px}
-.brand{font:600 34px/1 var(--script)}
+.brand{font:700 28px/1 var(--script)}
 .top .muted{font-size:15px}
 .back{width:44px;height:44px;display:grid;place-items:center;margin-left:-8px;color:var(--ink)}
 .back svg{width:30px;height:20px}
-.hero{font:600 44px/1.05 var(--script);margin:4px 0 8px}
+.hero{font:700 34px/1.12 var(--script);margin:4px 0 10px;letter-spacing:-.01em}
 .sub{font-size:17px;color:var(--muted);margin:0 0 20px}
 .hint{font-size:14.5px;color:var(--muted);line-height:1.45;margin-top:10px}
 .linkbtn{display:block;margin:16px auto 0;color:var(--muted);font-size:16px;text-decoration:underline;text-underline-offset:3px}
 
 .mascot{display:block;width:min(290px,76%);height:auto;margin:-6px auto 10px} /* transparent: sits on our paper */
-#signinHero{font-size:34px;line-height:1.12}
+#signinHero{font-size:22px;line-height:1.3;font-weight:600}
 
 /* inputs: outlined, paper inside */
 .field-in,.addRow input{width:100%;height:52px;border-radius:99px;border:1.2px solid var(--line);background:transparent;padding:0 20px;font-size:18px;outline:0}
@@ -96,7 +96,8 @@ textarea.note{width:100%;min-height:260px;border-radius:24px;border:1.2px solid 
 /* recipe cards: outlined, title left, the dish sketched on the right, a few ingredients drawn underneath */
 .list{display:flex;flex-direction:column;gap:12px}
 .rcard{position:relative;display:block;width:100%;text-align:left;min-height:128px;padding:14px 18px;border:1.2px solid color-mix(in oklab,var(--acc) 55%,var(--line));border-radius:20px;--skp:var(--paper);overflow:hidden}
-.rcard .ttl{font-size:26px;line-height:1.08;max-width:58%;color:var(--ink)}
+.rhead h1,.rcard .ttl{font-synthesis:none} /* one-weight hands stay as drawn, never fake-bold */
+.rcard .ttl{font-size:24px;line-height:1.08;max-width:58%;color:var(--ink)}
 .rcard .meta{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--muted);margin-top:4px}
 .rcard .cover{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:118px;height:118px}
 .rcard .bits{display:flex;gap:2px;margin-top:6px}
@@ -142,7 +143,7 @@ details.danger{margin-top:14px}details.danger summary{color:var(--danger);cursor
 
 /* error */
 .err{border:1.2px solid var(--line);border-radius:28px;padding:28px 24px;text-align:center;max-width:340px;width:100%}
-.err h2{font:600 34px/1.1 var(--script);margin-bottom:10px}
+.err h2{font:700 28px/1.15 var(--script);margin-bottom:10px}
 .err .cta+.cta{margin-top:10px}
 
 /* how many stomachs */
@@ -159,7 +160,7 @@ details.danger{margin-top:14px}details.danger summary{color:var(--danger);cursor
 .rtop .meta{font-size:15px;color:var(--muted);display:flex;align-items:center;gap:6px}
 .rtop .meta svg{width:15px;height:15px}
 .rhead{position:relative;min-height:200px;padding-right:44%}
-.rhead h1{font:600 46px/1.02 var(--script);color:var(--ink);overflow-wrap:anywhere;padding-top:8px}
+.rhead h1{font:700 36px/1.08 var(--script);color:var(--ink);overflow-wrap:anywhere;padding-top:8px}
 .rhead .crumb{font-size:15px;color:var(--muted);margin-top:10px}
 .rhead .hero-ic{position:absolute;right:-12px;top:-6px;width:46%;max-width:190px;aspect-ratio:1;height:auto}
 .colorDot{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:99px;padding:3px 12px 3px 5px;font-size:14px;margin-top:12px}
@@ -182,7 +183,7 @@ details.danger{margin-top:14px}details.danger summary{color:var(--danger);cursor
 .stepsH{margin:30px 0 4px}
 .stepsList{margin:8px 0 0;padding:0;list-style:none;counter-reset:s}
 .stepsList li{counter-increment:s;display:flex;gap:12px;padding:12px 0 4px}
-.stepsList li::before{content:counter(s);font:600 34px/1 var(--script);color:var(--acc);width:30px;flex:none;text-align:center}
+.stepsList li::before{content:counter(s);font:700 26px/1.1 var(--script);color:var(--acc);width:30px;flex:none;text-align:center}
 .stepsList li b{font-weight:600;font-size:19px;display:block;margin-bottom:3px}
 .stepsList li p{margin:0;font-size:17.5px;line-height:1.55}
 .stepsList li p strong{font-weight:600;box-shadow:inset 0 -.38em color-mix(in oklab,var(--acc) 26%,transparent)}
@@ -225,7 +226,7 @@ details.danger{margin-top:14px}details.danger summary{color:var(--danger);cursor
 .sheetIn{width:100%;background:var(--paper);border-radius:28px 28px 0 0;padding:16px 22px calc(env(safe-area-inset-bottom) + 24px);max-height:82%;overflow:auto;animation:up .3s cubic-bezier(.2,.8,.2,1)}
 @keyframes up{from{transform:translateY(60%)}to{transform:none}}
 .grab{width:44px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 14px}
-.sheetIn h3{font:600 32px/1.1 var(--script)}
+.sheetIn h3{font:700 26px/1.1 var(--script)}
 .swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:14px 0}
 .swatch{aspect-ratio:1;border-radius:50%;position:relative;border:2px solid transparent;background:var(--acc);outline:1px solid var(--hair);outline-offset:-1px}
 .swatch.sel{border-color:var(--paper);outline:2px solid var(--ink);outline-offset:0}
