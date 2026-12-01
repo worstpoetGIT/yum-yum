@@ -1,0 +1,243 @@
+/* Yum Yum: a crayon print. Off-white paper, black crayon, spot colours (cobalt, vermilion, mustard, leaf green), script titles.
+   Colours are only set here. */
+:root{
+  --paper:#f2efe9; --card:#f7f5f0; --ink:#1d1b1a; --muted:#77716a; --sBlue:#2140c4; --sRed:#ec3b1d; --sYellow:#f1b51c; --sGreen:#2f8a4a;
+  --line:color-mix(in oklab,var(--ink) 30%,transparent); --hair:color-mix(in oklab,var(--ink) 16%,transparent);
+  --btn:var(--sBlue); --btnInk:#fff; --danger:var(--sRed); --ok:#2e8b57;
+  --accL:.55; --accC:.13;
+  --serif:'EB Garamond',Georgia,serif; --script:'Dancing Script',cursive;
+}
+html[data-theme=dark]{
+  --paper:#000; --card:#0d0c0b; --ink:#efe9df; --muted:#9a948c; --sBlue:#4f6bff; --sRed:#ff5a3c; --sYellow:#f5c02e; --sGreen:#4caf68;
+  --ok:#7fcf9a; --accL:.72; --accC:.12;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:18px/1.45 var(--serif);overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+input,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-weight:500;margin:0;letter-spacing:-.005em}
+.muted{color:var(--muted)}
+svg.d{filter:url(#rough);overflow:visible}  /* every sketch drawing gets the hand-drawn wobble */
+.ln{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+body{display:flex;justify-content:center;align-items:center}
+#phone{position:relative;width:100%;height:100%;max-width:430px;overflow:hidden;background:var(--paper)}
+@media (min-width:700px){
+  body{background:color-mix(in oklab,var(--paper) 80%,var(--ink))}
+  #phone{height:min(900px,96vh);width:410px;border-radius:44px;box-shadow:0 30px 80px rgba(0,0,0,.25)}
+}
+@media (max-width:699px){#phone{position:fixed;inset:0;width:auto;height:auto;max-width:none}}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;background:var(--paper);overflow:hidden}
+.screen.on{display:flex;animation:in .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:calc(env(safe-area-inset-top) + 22px) 22px 130px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+
+/* header */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;min-height:44px}
+.brand{font:600 34px/1 var(--script)}
+.top .muted{font-size:15px}
+.back{width:44px;height:44px;display:grid;place-items:center;margin-left:-8px;color:var(--ink)}
+.back svg{width:30px;height:20px}
+.hero{font:600 44px/1.05 var(--script);margin:4px 0 8px}
+.sub{font-size:17px;color:var(--muted);margin:0 0 20px}
+.hint{font-size:14.5px;color:var(--muted);line-height:1.45;margin-top:10px}
+.linkbtn{display:block;margin:16px auto 0;color:var(--muted);font-size:16px;text-decoration:underline;text-underline-offset:3px}
+
+.mascot{display:block;width:220px;height:auto;margin:-6px auto 8px}
+#signinHero{font-size:34px;line-height:1.12}
+
+/* inputs: outlined, paper inside */
+.field-in,.addRow input{width:100%;height:52px;border-radius:99px;border:1.2px solid var(--line);background:transparent;padding:0 20px;font-size:18px;outline:0}
+.field-in:focus,.addRow input:focus,textarea.note:focus,.pasteBox:focus-within{border-color:var(--ink)}
+.field-in::placeholder,.addRow input::placeholder,textarea.note::placeholder,.pasteBox input::placeholder{color:var(--muted);opacity:.85}
+.code-in{letter-spacing:.5em;text-align:center;font-size:26px}
+textarea.note{width:100%;min-height:260px;border-radius:24px;border:1.2px solid var(--line);background:transparent;padding:16px 18px;font-size:18px;line-height:1.5;outline:0;resize:none}
+.pasteBox{border:1.2px solid var(--line);border-radius:99px;padding:5px 5px 5px 18px;display:flex;align-items:center;gap:8px}
+.pasteBox>svg{width:20px;height:20px;color:var(--muted);flex:none}
+.pasteBox input{flex:1;min-width:0;border:0;background:none;outline:0;font-size:17px;height:44px}
+.icon-btn{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--muted);flex:none}
+.icon-btn svg,.go svg{width:20px;height:20px}
+.go{width:44px;height:44px;border-radius:50%;background:var(--btn);color:var(--btnInk);display:grid;place-items:center;flex:none}
+
+/* buttons */
+.cta{height:54px;border-radius:99px;background:var(--btn);color:var(--btnInk);font-size:20px;display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
+.cta svg{width:22px;height:22px}
+.cta.red{background:var(--danger);color:#fff}
+.cta.ghost{background:transparent;color:var(--ink);border:1.2px solid var(--line)}
+.btn2{border:1.2px solid var(--line);border-radius:99px;padding:8px 16px;font-size:16px;white-space:nowrap}
+.cta[disabled],.btn2[disabled]{opacity:.45}
+.dock{position:absolute;left:0;right:0;bottom:0;padding:16px 22px calc(env(safe-area-inset-bottom) + 18px);background:linear-gradient(transparent,var(--paper) 38%);z-index:4}
+
+/* chips */
+.chips{display:flex;gap:8px;overflow-x:auto;margin:14px -22px 18px;padding:0 22px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:5px 13px;border-radius:99px;border:1px solid var(--line);font-size:14.5px;display:flex;align-items:center;gap:7px;line-height:1.3}
+.chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.vd{width:12px;height:12px;border:1.3px solid;border-radius:2px;display:inline-grid;place-items:center;flex:none}
+.vd::after{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+.vd.v{color:#3f8f55}.vd.n{color:#b9473b}
+
+/* home */
+.noteRow{display:flex;align-items:center;gap:14px;width:100%;text-align:left;margin-top:12px;padding:10px 16px 10px 10px;border:1.2px solid var(--line);border-radius:22px}
+.noteRow svg.d{width:54px;height:54px;flex:none}
+.noteRow b{display:block;font-weight:500;font-size:20px;line-height:1.1}
+.noteRow small{color:var(--muted);font-size:15px}
+.noteRow .arr{margin-left:auto;width:26px;height:16px;color:var(--muted)}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:30px 0 12px}
+.sec h3{font-size:26px}
+.sec span{font-size:15px;color:var(--muted)}
+.empty,.empty-home{color:var(--muted);text-align:center;padding:30px 14px;line-height:1.5}
+
+/* recipe colour: each recipe carries --h (a hue) or --cus (its own colour) */
+.rc{--acc:oklch(var(--accL) var(--accC) var(--h))}
+.rc.custom{--acc:var(--cus)}
+
+/* recipe cards: outlined, title left, the dish sketched on the right, a few ingredients drawn underneath */
+.list{display:flex;flex-direction:column;gap:12px}
+.rcard{position:relative;display:block;width:100%;text-align:left;min-height:128px;padding:14px 18px;border:1.2px solid color-mix(in oklab,var(--acc) 55%,var(--line));border-radius:20px;--skp:var(--paper);overflow:hidden}
+.rcard .ttl{font-size:26px;line-height:1.08;max-width:58%;color:var(--ink)}
+.rcard .meta{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--muted);margin-top:4px}
+.rcard .cover{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:118px;height:118px}
+.rcard .bits{display:flex;gap:2px;margin-top:6px}
+.rcard .bits svg{width:34px;height:34px;opacity:.9}
+
+/* tab bar: icons inside a hand-drawn loop */
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:calc(env(safe-area-inset-bottom) + 96px);padding:0 34px calc(env(safe-area-inset-bottom) + 10px);display:flex;align-items:center;justify-content:center;background:linear-gradient(transparent,var(--paper) 40%);z-index:5}
+.tabbar .loop{position:absolute;left:24px;right:24px;top:10px;height:70px;width:calc(100% - 48px);color:var(--line);pointer-events:none}
+.tabs{position:relative;display:flex;justify-content:space-around;width:100%;max-width:300px;margin-top:-2px}
+.tab{position:relative;width:52px;height:52px;display:grid;place-items:center;color:var(--muted)}
+.tab svg{width:25px;height:25px}
+.tab.on{color:var(--ink)}
+.tab.on::after{content:"";position:absolute;bottom:4px;left:50%;width:14px;height:2px;border-radius:2px;background:currentColor;transform:translateX(-50%) rotate(-4deg)}
+.badge{position:absolute;top:6px;right:4px;min-width:17px;height:17px;border-radius:9px;background:var(--danger);color:#fff;font:600 11px/17px var(--serif);display:none;place-items:center;padding:0 4px;font-style:normal}
+
+/* cards (family, account, nutrition, errors) */
+.card{border:1.2px solid var(--line);border-radius:24px;padding:18px;margin-bottom:16px}
+.card h3{font-size:26px;margin-bottom:4px}
+.card .row2{display:flex;gap:10px;margin-top:12px;align-items:center}
+.card .row2 .field-in{height:46px;font-size:17px}
+.card .row2 .btn2{flex:none}
+.member{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--hair);font-size:16px;word-break:break-all}
+.member small{color:var(--muted);word-break:normal}
+.invite{font:600 30px/1.1 ui-monospace,monospace;letter-spacing:.12em;text-align:center;border:1.2px dashed var(--line);border-radius:18px;padding:14px;margin:12px 0 6px}
+.acct p{margin:2px 0 10px}
+details.danger{margin-top:14px}details.danger summary{color:var(--danger);cursor:pointer}
+
+/* note */
+.field{display:flex;align-items:center;gap:12px;margin:14px 0;border:1.2px solid var(--line);border-radius:99px;padding:8px 8px 8px 20px;justify-content:space-between}
+.field input{width:70px;height:38px;border:1.2px solid var(--line);background:none;border-radius:99px;text-align:center;font-size:18px;outline:0}
+
+/* loading */
+.load{align-items:center;justify-content:center;padding:30px;gap:26px}
+.pot{width:130px;height:130px;animation:sim 2.4s ease-in-out infinite}
+@keyframes sim{50%{transform:translateY(-3px) rotate(-1.5deg)}}
+.steps{display:flex;flex-direction:column;gap:12px;width:100%;max-width:300px}
+.stp{display:flex;gap:12px;align-items:center;font-size:18px;opacity:.3;transition:opacity .3s}
+.stp.on{opacity:1}
+.stp i{width:22px;height:22px;border-radius:50%;border:1.3px solid var(--line);display:grid;place-items:center;flex:none}
+.stp.done i{border-color:var(--ink)}
+.stp.done i::after{content:"";width:5px;height:10px;border:solid var(--ink);border-width:0 1.8px 1.8px 0;transform:translateY(-1px) rotate(45deg)}
+.lang{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:0 10px;margin:0 2px}
+
+/* error */
+.err{border:1.2px solid var(--line);border-radius:28px;padding:28px 24px;text-align:center;max-width:340px;width:100%}
+.err h2{font:600 34px/1.1 var(--script);margin-bottom:10px}
+.err .cta+.cta{margin-top:10px}
+
+/* how many stomachs */
+.stom{align-items:center;text-align:center}
+.stomSvg{width:140px;height:160px;margin-top:4px}
+.bigNum{font:500 104px/1 var(--serif);margin:4px 0 0}
+.stepper{display:flex;align-items:center;justify-content:center;gap:26px;margin:16px 0}
+.rb{width:60px;height:60px;border-radius:50%;border:1.2px solid var(--line);font-size:32px;display:grid;place-items:center;line-height:1}
+.rb:active{transform:scale(.94)}
+.qchips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+
+/* recipe */
+.rtop{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.rtop .meta{font-size:15px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.rtop .meta svg{width:15px;height:15px}
+.rhead{position:relative;min-height:200px;padding-right:44%}
+.rhead h1{font:600 46px/1.02 var(--script);color:var(--ink);overflow-wrap:anywhere;padding-top:8px}
+.rhead .crumb{font-size:15px;color:var(--muted);margin-top:10px}
+.rhead .hero-ic{position:absolute;right:-12px;top:-6px;width:46%;max-width:190px;aspect-ratio:1;height:auto}
+.colorDot{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:99px;padding:3px 12px 3px 5px;font-size:14px;margin-top:12px}
+.colorDot i{width:18px;height:18px;border-radius:50%;background:var(--acc)}
+.servRow{display:flex;justify-content:space-between;align-items:center;margin:26px 0 8px}
+.servRow h3,.stepsH{font-size:30px}
+.servPill{border:1px solid var(--line);border-radius:99px;padding:5px 14px;font-size:15px;display:flex;gap:8px;align-items:center}
+.acts{margin:4px 0 6px}
+.btn-add{display:inline-flex;align-items:center;gap:8px;font-size:16px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+.btn-add svg{width:16px;height:16px}
+.ings{display:flex;flex-direction:column;--skp:var(--paper)}
+.ing{display:flex;align-items:center;gap:12px;padding:6px 0;min-height:62px}
+.ing svg.d{width:50px;height:50px;flex:none}
+.ing .txt{flex:1;min-width:0;font-size:19px;line-height:1.25}
+.q{display:inline;font-weight:600;border-bottom:1px dashed var(--line);padding:0 1px}
+.q.est::after{content:" ≈";color:var(--muted);font-weight:400}
+.q input{width:78px;border:0;border-bottom:1.5px solid var(--acc);background:none;font:inherit;font-weight:600;outline:0;padding:0}
+.plus{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:20px;line-height:1;color:var(--muted);flex:none}
+.plus.on{border-color:var(--ok);color:var(--ok);font-size:15px}
+.stepsH{margin:30px 0 4px}
+.stepsList{margin:8px 0 0;padding:0;list-style:none;counter-reset:s}
+.stepsList li{counter-increment:s;display:flex;gap:12px;padding:12px 0 4px}
+.stepsList li::before{content:counter(s);font:600 34px/1 var(--script);color:var(--acc);width:30px;flex:none;text-align:center}
+.stepsList li b{font-weight:600;font-size:19px;display:block;margin-bottom:3px}
+.stepsList li p{margin:0;font-size:17.5px;line-height:1.55}
+.stepsList li p strong{font-weight:600;box-shadow:inset 0 -.38em color-mix(in oklab,var(--acc) 26%,transparent)}
+.nutri{margin-top:28px;border:1.2px solid var(--line);border-radius:24px;padding:18px}
+.nHead{display:flex;align-items:baseline;justify-content:space-between}
+.nHead h3{font-size:26px}
+.est{font-size:14px;color:var(--muted)}
+.kcal{display:flex;align-items:baseline;gap:10px;margin:6px 0 12px}.kcal b{font-weight:500;font-size:54px;line-height:1}.kcal span{color:var(--muted);font-size:16px}
+.nrow{display:grid;grid-template-columns:76px 1fr 56px;align-items:center;gap:10px;padding:5px 0;font-size:16px}
+.nrow i{display:block;height:2px;background:var(--hair)}.nrow i b{display:block;height:3px;margin-top:-.5px;border-radius:3px;background:var(--acc)}
+.nrow span:last-child{text-align:right}
+.nutri .mini{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin-top:10px;font-size:15px}
+.nutri .mini span{display:flex;justify-content:space-between;border-top:1px solid var(--hair);padding-top:5px}
+.nutri .mini b{font-weight:600}
+.recipeFoot{margin:20px 0 0;font-size:14px;color:var(--muted);line-height:1.5;word-break:break-word}
+.recipeFoot a{color:var(--muted)}
+#recipeDock{display:flex;gap:10px}
+#recipeDock .btn2{height:54px;padding:0 20px;background:var(--paper)}
+
+/* shopping */
+.addRow{display:flex;gap:10px;margin:4px 0 18px}
+.addRow button{width:52px;height:52px;border-radius:50%;background:var(--btn);color:var(--btnInk);font-size:26px;line-height:1;flex:none}
+.srow{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--hair);--skp:var(--paper)}
+.srow .ck{width:24px;height:24px;border-radius:50%;border:1.3px solid var(--line);flex:none;display:grid;place-items:center}
+.srow.done .ck{border-color:var(--ink)}
+.srow.done .ck::after{content:"";width:5px;height:10px;border:solid var(--ink);border-width:0 1.8px 1.8px 0;transform:translateY(-1px) rotate(45deg)}
+.srow svg.d{width:42px;height:42px;flex:none}
+.srow .nm{flex:1;min-width:0}.srow .nm b{display:block;font-weight:500;font-size:18px;line-height:1.2}.srow .nm small{color:var(--muted);font-size:14px}
+.srow.done .nm b{text-decoration:line-through;opacity:.5}
+.srow .qq{font-size:16px;font-weight:600}
+.srow .rm{width:30px;height:30px;color:var(--muted);font-size:16px}
+.shead{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 4px}.shead h3{font-size:24px}
+
+#toast{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 104px);transform:translate(-50%,20px);background:var(--ink);color:var(--paper);padding:9px 18px;border-radius:99px;font-size:16px;opacity:0;transition:.25s;pointer-events:none;z-index:30;white-space:nowrap}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* colour sheet */
+.sheet{position:absolute;inset:0;z-index:20;display:none;background:rgba(0,0,0,.45);align-items:flex-end}
+.sheet.on{display:flex}
+.sheetIn{width:100%;background:var(--paper);border-radius:28px 28px 0 0;padding:16px 22px calc(env(safe-area-inset-bottom) + 24px);max-height:82%;overflow:auto;animation:up .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(60%)}to{transform:none}}
+.grab{width:44px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 14px}
+.sheetIn h3{font:600 32px/1.1 var(--script)}
+.swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:14px 0}
+.swatch{aspect-ratio:1;border-radius:50%;position:relative;border:2px solid transparent;background:var(--acc);outline:1px solid var(--hair);outline-offset:-1px}
+.swatch.sel{border-color:var(--paper);outline:2px solid var(--ink);outline-offset:0}
+.swatch.used{opacity:.22}
+.swatch.used::after{content:"";position:absolute;inset:48% -2px auto;height:1.5px;background:var(--ink);transform:rotate(-45deg)}
+input[type=color]{width:100%;height:46px;border:0;border-radius:14px;background:none;padding:0}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* SPLASH: always cream, whatever the theme (its own drawings, untouched by the sketch style) */
+html.splashing,html.splashing body{background:#fdf6ea!important}
+#splash{position:fixed;inset:0;z-index:100;background:#fdf6ea;--ink:#17130f;transition:opacity .45s}
+#splash.out{opacity:0;pointer-events:none}
+#splash svg{width:100%;height:100%;display:block;overflow:visible}
+#title .gl{fill-opacity:0;stroke-opacity:0}

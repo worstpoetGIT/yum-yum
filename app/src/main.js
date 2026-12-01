@@ -1,20 +1,22 @@
-import '@fontsource/figtree/400.css'
-import '@fontsource/figtree/600.css'
-import '@fontsource/figtree/700.css'
-import '@fontsource/dm-serif-display/400.css'
-import '@fontsource/fraunces/600.css'
+import '@fontsource/eb-garamond/400.css'
+import '@fontsource/eb-garamond/500.css'
+import '@fontsource/eb-garamond/600.css'
+import '@fontsource/dancing-script/600.css'
 import '@fontsource/pacifico/400.css'
-import '@fontsource/abril-fatface/400.css'
+import '@fontsource/satisfy/400.css'
+import '@fontsource/kaushan-script/400.css'
+import '@fontsource/parisienne/400.css'
+import '@fontsource/caveat/600.css'
 import '@fontsource/lobster/400.css'
 import '@fontsource/playfair-display/700-italic.css'
-import './base.css'
-import './app.css'
+import './style.css'
 import spriteHtml from './sprite.html?raw'
 import { Capacitor } from '@capacitor/core'
 import { api } from './api.js'
 import * as data from './data.js'
 import { db } from './db.js'
-import { EXTRA_SYMBOLS, coverFor, ingredientIcon, iu } from './icons.js'
+import { EXTRA_SYMBOLS, coverFor, ingredientIcon } from './icons.js'
+import { addSketches, sk } from './sketch.js'
 import { clearToken, getToken, lastEmail, rememberEmail, setToken } from './session.js'
 import { runSplash } from './splash.js'
 import { onSynced, syncNow, syncSoon } from './sync.js'
@@ -24,8 +26,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 // ---------- look: colour per recipe, font per recipe, system light/dark
 const SWATCH_HUE = { Chilli: 28, Saffron: 70, Turmeric: 88, Basil: 140, Mint: 165, Sage: 125, Lagoon: 210, Blueberry: 250, Plum: 320, Beet: 350, Peach: 50, Clay: 40, Olive: 108, Teal: 190, Fig: 300, Rose: 10, Cocoa: 55, Pistachio: 118, Ink: 265, Mango: 78, Cherry: 15, Lilac: 285, Pine: 155, Sand: 85 }
-const FONT_BY_MOOD = { elegant: "'Playfair Display'", playful: "'Pacifico'", rustic: "'Fraunces'", bold: "'Abril Fatface'", retro: "'Lobster'", handwritten: "'Pacifico'", modern: "'DM Serif Display'", festive: "'Lobster'" }
-const fontFor = (r) => FONT_BY_MOOD[r.font_mood] || "'DM Serif Display'"
+// every recipe title is hand-lettered; the mood picks which hand
+const FONT_BY_MOOD = { elegant: "'Dancing Script'", playful: "'Pacifico'", rustic: "'Satisfy'", bold: "'Kaushan Script'", retro: "'Lobster'", handwritten: "'Caveat'", modern: "'Playfair Display'", festive: "'Parisienne'" }
+const fontFor = (r) => `${FONT_BY_MOOD[r.font_mood] || "'Dancing Script'"},cursive`
 function hueFor(entry) {
   if (SWATCH_HUE[entry.swatch] != null) return SWATCH_HUE[entry.swatch]
   let h = 0; for (const c of entry.recipe.title || '') h = (h * 31 + c.charCodeAt(0)) >>> 0
@@ -38,7 +41,7 @@ function applyColour(el, entry) {
 function applyTheme() {
   const dark = matchMedia('(prefers-color-scheme:dark)').matches
   document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-  $('meta[name=theme-color]').content = dark ? '#000' : '#fdf6ea'
+  $('meta[name=theme-color]').content = dark ? '#000' : getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() || '#f2efe9'
 }
 
 // ---------- navigation
@@ -73,6 +76,7 @@ function fmtQ(q, u) {
   return `${(w || '') + (f ? FR[f] : '') || '¼'} ${u}`
 }
 const stomWord = (n) => `${n % 1 ? n.toFixed(1) : n} ${n === 1 ? 'stomach' : 'stomachs'}`
+const fmtTime = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`)
 const vd = (v) => `<span class="vd ${v ? 'v' : 'n'}"></span>`
 
 // ---------- sign in
@@ -86,11 +90,11 @@ $('#sendCode').onclick = async () => {
   try {
     await api('/v1/auth/request', { method: 'POST', body: { email }, auth: false })
     rememberEmail(email); signinStep(true)
-    $('#signinSub').textContent = `We sent a code to ${email}. It works for 10 minutes.`
+    $('#signinSub').textContent = `Code sent to ${email}. It works for 10 minutes.`
     $('#code').value = ''; $('#code').focus()
   } catch (e) { $('#signinMsg').textContent = e.message } finally { $('#sendCode').disabled = false }
 }
-$('#otherEmail').onclick = () => { signinStep(false); $('#signinSub').textContent = 'We email you a 6-digit code. No password.' }
+$('#otherEmail').onclick = () => { signinStep(false); $('#signinSub').textContent = 'I\'ll email you a 6-digit code. No password.' }
 $('#code').oninput = () => { if ($('#code').value.replace(/\D/g, '').length === 6) $('#verify').click() }
 $('#verify').onclick = async () => {
   $('#verify').disabled = true
@@ -110,10 +114,13 @@ async function signOut(local = true) {
 let filter = 'All'
 function cardHTML(item) {
   const e = item.data, r = e.recipe
+  // a few of its ingredients, drawn small under the title (only ones we have a real drawing for)
+  const bits = [...new Set(r.ingredients.map((g) => ingredientIcon(g.name)).filter((x) => x !== 'i-bowl'))].slice(0, 3)
   return `<button class="rcard rc" data-scope="${esc(item.scope)}" data-id="${esc(item.id)}">
-    <svg class="ic" viewBox="0 0 200 200"><use href="#${coverFor(r)}"/></svg>
-    <div><div class="ttl" style="font-family:${fontFor(r)}">${esc(r.title)}</div></div>
-    <div><div class="meta">${vd(r.veg)}<span>${r.time_minutes} min</span>${item.scope.startsWith('h:') ? '<span>· family</span>' : ''}</div></div></button>`
+    <div class="ttl" style="font-family:${fontFor(r)}">${esc(r.title)}</div>
+    <div class="meta">${vd(r.veg)}<span>${fmtTime(r.time_minutes)}</span>${item.scope.startsWith('h:') ? '<span>· family</span>' : ''}</div>
+    <div class="bits">${bits.map((b) => `<svg class="d" viewBox="0 0 64 64">${sk(b)}</svg>`).join('')}</div>
+    <svg class="cover d" viewBox="0 0 200 200">${sk(coverFor(r))}</svg></button>`
 }
 function bindCards(root, items) {
   root.querySelectorAll('.rcard').forEach((c) => {
@@ -125,7 +132,7 @@ function bindCards(root, items) {
 async function renderHome() {
   const items = await data.recipes()
   $('#count').textContent = items.length ? `${items.length} saved` : ''
-  $('#homeGrid').innerHTML = items.length ? items.slice(0, 6).map(cardHTML).join('') : '<div class="empty-home" style="grid-column:1/3">Your saved recipes show up here.</div>'
+  $('#homeGrid').innerHTML = items.length ? items.slice(0, 6).map(cardHTML).join('') : '<div class="empty-home">Your saved recipes show up here.</div>'
   bindCards($('#homeGrid'), items)
   if (data.me?.quota) $('#quotaTxt').textContent = `${data.me.quota.remaining} left today`
   updBadge()
@@ -146,7 +153,7 @@ async function renderSaved() {
     return [r.title, r.cuisine, ...(r.tags || []), ...r.ingredients.map((g) => g.name)].join(' ').toLowerCase().includes(q)
   })
   $('#count2').textContent = `${all.length} saved`
-  $('#savedGrid').innerHTML = list.length ? list.map(cardHTML).join('') : '<div class="empty-home" style="grid-column:1/3">Nothing matches.</div>'
+  $('#savedGrid').innerHTML = list.length ? list.map(cardHTML).join('') : '<div class="empty-home">Nothing matches.</div>'
   bindCards($('#savedGrid'), list)
 }
 $('#search').oninput = () => renderSaved()
@@ -171,6 +178,7 @@ function showError(e) {
   $('#errMsg').textContent = msg
   $('#captionBox').hidden = e.code !== 'needs_caption'
   $('#errBack').textContent = e.code === 'needs_caption' ? 'Cancel' : 'Go back'
+  $('#errBack').classList.toggle('ghost', e.code === 'needs_caption')
   show('error')
 }
 async function readRecipe(extra = {}) {
@@ -215,8 +223,8 @@ function drawStomach() {
   $('#bigWord').textContent = n === 1 ? 'stomach' : 'stomachs'
   const P = 'M44 10C44 22 54 24 60 30C80 30 100 40 102 70C104 108 80 128 54 124C28 120 16 100 24 78C30 62 46 60 46 46C46 36 38 30 44 10Z'
   $('#stomSvg').innerHTML = `<defs><clipPath id="sc"><rect x="0" y="${y}" width="120" height="${140 - y}"/></clipPath></defs>
-    <g clip-path="url(#sc)"><path d="${P}" fill="var(--red)" opacity=".85"/></g><path d="${P}" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
-    <circle cx="64" cy="72" r="3.2" fill="var(--ink)"/><circle cx="84" cy="74" r="3.2" fill="var(--ink)"/><path d="M66 90Q76 98 86 90" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>`
+    <g clip-path="url(#sc)"><path d="${P}" fill="color-mix(in oklab,var(--danger) 30%,var(--paper))"/></g><path d="${P}" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-linejoin="round"/>
+    <circle cx="64" cy="72" r="2.6" fill="var(--ink)"/><circle cx="84" cy="74" r="2.6" fill="var(--ink)"/><path d="M66 90Q76 98 86 90" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-linecap="round"/>`
   $('#qchips').innerHTML = [1, 2, 2.5, 3, 4, 6].map((v) => `<button class="chip ${v === n ? 'on' : ''}" data-v="${v}">${v}</button>`).join('')
   $$('#qchips .chip').forEach((c) => (c.onclick = () => { cur.entry.stomachs = +c.dataset.v; drawStomach() }))
   $('#stomHint').textContent = r.servings_estimated ? `The video didn’t say; it looks like it feeds about ${r.base_servings}. Halves count.` : `The original feeds ${r.base_servings}. Halves count: one light eater? Try 2.5.`
@@ -248,10 +256,10 @@ async function openRecipe() {
   $('#rTitle').textContent = r.title; $('#rTitle').style.fontFamily = fontFor(r)
   // long names must fit above the colour button: shrink the type instead of spilling over
   const len = r.title.length
-  $('#rTitle').style.fontSize = len > 44 ? '24px' : len > 34 ? '28px' : len > 22 ? '32px' : ''
+  $('#rTitle').style.fontSize = len > 44 ? '26px' : len > 30 ? '31px' : len > 18 ? '37px' : ''
   $('#crumbTxt').textContent = [r.cuisine, r.category].filter(Boolean).join(' • ')
-  $('#timePill').textContent = r.time_minutes >= 60 ? `${Math.floor(r.time_minutes / 60)}h ${r.time_minutes % 60 ? (r.time_minutes % 60) + 'm' : ''}` : `${r.time_minutes}m`
-  $('#heroIc').innerHTML = `<use href="#${coverFor(r)}"/>`
+  $('#timePill').innerHTML = `<svg viewBox="0 0 24 24"><circle class="ln" cx="12" cy="12" r="8.5"/><path class="ln" d="M12 7.5V12l3 2"/></svg>${fmtTime(r.time_minutes)}`
+  $('#heroIc').innerHTML = sk(coverFor(r))
   await drawRecipe(); show('recipe'); $('#recipe .scroll').scrollTop = 0
 }
 async function drawRecipe() {
@@ -259,8 +267,9 @@ async function drawRecipe() {
   $('#servPill').innerHTML = `${vd(r.veg)} ${stomWord(e.stomachs)} ▾`
   $('#servPill').onclick = () => show('stom')
   const inList = await Promise.all(r.ingredients.map((g) => (cur.item ? data.inShop(rid, g.key) : false)))
-  $('#ings').innerHTML = r.ingredients.map((g, i) => `<div class="ing"><button class="plus ${inList[i] ? 'on' : ''}" data-k="${esc(g.key)}" aria-label="Add to shopping list">${inList[i] ? '✓' : '+'}</button>
-    <svg viewBox="0 0 64 64">${iu(ingredientIcon(g.name))}</svg><div><b>${esc(g.name)}</b><button class="q ${g.estimated ? 'est' : ''}" data-k="${esc(g.key)}"><span>${esc(amountOf(g))}</span></button></div></div>`).join('')
+  $('#ings').innerHTML = r.ingredients.map((g, i) => `<div class="ing"><svg class="d" viewBox="0 0 64 64">${sk(ingredientIcon(g.name))}</svg>
+    <div class="txt"><button class="q ${g.estimated ? 'est' : ''}" data-k="${esc(g.key)}"><span>${esc(amountOf(g))}</span></button> ${esc(g.name)}</div>
+    <button class="plus ${inList[i] ? 'on' : ''}" data-k="${esc(g.key)}" aria-label="Add to shopping list">${inList[i] ? '✓' : '+'}</button></div>`).join('')
   $$('#ings .plus').forEach((b) => (b.onclick = async () => { await addLines(r.ingredients.filter((g) => g.key === b.dataset.k)); drawRecipe() }))
   $$('#ings .q').forEach((b) => (b.onclick = () => editAmount(b)))
   $('#stepsList').innerHTML = r.steps.map((st) => `<li><div><b>${esc(st.title)}</b><p>${stepText(st.text)}</p></div></li>`).join('')
@@ -301,7 +310,7 @@ function drawDock() {
   const fam = data.family()
   if (!cur.item) { $('#recipeDock').innerHTML = '<button class="cta" id="saveRecipe">Save recipe</button>'; $('#saveRecipe').onclick = saveCurrent; return }
   const shared = cur.item.scope.startsWith('h:')
-  $('#recipeDock').innerHTML = `${fam && !shared ? '<button class="cta" id="shareFam">Share with family</button>' : `<span class="cta" style="background:var(--chip);color:var(--ink);box-shadow:none">${shared ? 'In your family' : 'Saved'} ✓</span>`}<button class="btn2" id="delRecipe">Delete</button>`
+  $('#recipeDock').innerHTML = `${fam && !shared ? '<button class="cta" id="shareFam">Share with family</button>' : `<span class="cta ghost">${shared ? 'In your family' : 'Saved'} ✓</span>`}<button class="btn2" id="delRecipe">Delete</button>`
   if ($('#shareFam')) $('#shareFam').onclick = async () => { cur.item = await data.shareRecipe(cur.item); toast(`Shared with ${fam.name}`); drawDock() }
   $('#delRecipe').onclick = async () => { if (!confirm('Delete this recipe?')) return; await data.deleteRecipe(cur.item); toast('Deleted'); stack = ['saved']; show('saved', false) }
 }
@@ -322,9 +331,9 @@ $('#colorBtn').onclick = async () => {
   const used = new Set(await usedSwatches())
   $('#swatches').innerHTML = Object.entries(SWATCH_HUE).map(([name, h]) => {
     const isMine = cur.entry.swatch === name && !cur.entry.custom_color
-    return `<button class="sw rc ${used.has(name) && !isMine ? 'used' : ''} ${isMine ? 'sel' : ''}" style="--h:${h};background:var(--acc)" title="${name}" data-n="${name}"></button>`
+    return `<button class="swatch rc ${used.has(name) && !isMine ? 'used' : ''} ${isMine ? 'sel' : ''}" style="--h:${h}" title="${name}" aria-label="${name}" data-n="${name}"></button>`
   }).join('')
-  $('#swatches').querySelectorAll('.sw').forEach((b) => (b.onclick = async () => {
+  $('#swatches').querySelectorAll('.swatch').forEach((b) => (b.onclick = async () => {
     if (b.classList.contains('used')) return
     cur.entry.swatch = b.dataset.n; delete cur.entry.custom_color
     if (cur.item) cur.item = await data.updateRecipe(cur.item, { swatch: cur.entry.swatch, custom_color: null })
@@ -343,7 +352,7 @@ async function renderShop() {
   const items = await data.shopItems()
   const fam = data.family()
   $('#shopWho').textContent = fam ? `shared with ${fam.name}` : ''
-  const row = (it) => `<div class="srow ${it.data.done ? 'done' : ''}"><button class="ck" data-id="${esc(it.id)}" aria-label="Done"></button>${it.data.icon ? `<svg class="ico" viewBox="0 0 64 64">${iu(it.data.icon)}</svg>` : ''}
+  const row = (it) => `<div class="srow ${it.data.done ? 'done' : ''}"><button class="ck" data-id="${esc(it.id)}" aria-label="Done"></button>${it.data.icon ? `<svg class="d" viewBox="0 0 64 64">${sk(it.data.icon)}</svg>` : ''}
     <div class="nm"><b>${esc(it.data.name)}</b>${it.data.from ? `<small>${esc(Object.values(it.data.from).join(', '))}</small>` : ''}</div>${it.data.qty != null ? `<span class="qq">${esc(fmtQ(it.data.qty, it.data.unit))}</span>` : ''}<button class="rm" data-id="${esc(it.id)}" aria-label="Remove">✕</button></div>`
   const todo = items.filter((i) => !i.data.done), got = items.filter((i) => i.data.done)
   $('#shopList').innerHTML = !items.length ? '<div class="empty">Nothing here yet.<br>Tap + on a recipe, or type an item above.</div>'
@@ -410,6 +419,7 @@ onSynced(async () => {
 })
 async function boot() {
   document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${spriteHtml.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')}<defs>${EXTRA_SYMBOLS}</defs></svg>`)
+  addSketches(document.body.firstElementChild)
   if (Capacitor.isNativePlatform()) {
     const { StatusBar } = await import('@capacitor/status-bar')
     StatusBar.hide().catch(() => {}) // minimalist mode, always on: no clock, signal or battery over the app
