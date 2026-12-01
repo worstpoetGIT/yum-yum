@@ -58,3 +58,14 @@ test('a sandwich is a sandwich (not a palak curry), with its filling; other dish
   assert.equal(ingredientIcon('Cheese slices'), 'i-cheese')
   assert.equal(ingredientIcon('Bread slices'), 'i-bread')
 })
+
+test('the reader\'s description of the dish decides the picture', () => {
+  const P = (form, main = 'none', colour = 'red', cheese = false) => coverFor({ title: 'Anything Palak Curry', picture: { form, main, colour, cheese } })
+  assert.equal(P('sandwich', 'veg', 'green', true), 'c-sand-green-cheese') // even with "Palak Curry" in the name
+  assert.equal(P('curry_bowl', 'chicken', 'green'), 'c-bowl-green-chicken')
+  assert.equal(P('rice', 'mutton', 'yellow'), 'c-rice-yellow-mutton')
+  assert.equal(P('dry_plate', 'chicken'), 'c-plate-dry-chicken')
+  assert.equal(P('fried_snack'), 'd-fritters'); assert.equal(P('samosa'), 'd-samosa'); assert.equal(coverFor({ title: 'Masala Vada' }), 'd-fritters')
+  assert.equal(P('curry_bowl', 'egg', 'brown'), 'c-bowl-red-egg')
+  assert.equal(coverFor({ title: 'Egg Curry', picture: { form: 'nonsense' } }), 'c-bowl-red-egg') // falls back to the words
+})

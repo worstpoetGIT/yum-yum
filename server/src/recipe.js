@@ -6,6 +6,10 @@ export const FONT_MOODS = ['elegant', 'playful', 'rustic', 'bold', 'retro', 'han
 export const SWATCHES = ['Chilli', 'Saffron', 'Turmeric', 'Basil', 'Mint', 'Sage', 'Lagoon', 'Blueberry', 'Plum', 'Beet', 'Peach', 'Clay', 'Olive', 'Teal', 'Fig', 'Rose', 'Cocoa', 'Pistachio', 'Ink', 'Mango', 'Cherry', 'Lilac', 'Pine', 'Sand']
 
 const S = { type: 'STRING' }, N = { type: 'NUMBER' }, B = { type: 'BOOLEAN' }
+// What the dish picture shows: the app draws it from this (see app/src/icons.js), never from guessing at words
+export const PIC_FORMS = ['curry_bowl', 'dal_bowl', 'soup_bowl', 'rice', 'dry_plate', 'sandwich', 'burger', 'pizza', 'wrap', 'flatbread', 'pasta', 'noodles', 'idli', 'dosa', 'fried_snack', 'samosa', 'drink', 'dessert_bowl', 'sweet_balls', 'salad']
+export const PIC_MAINS = ['chicken', 'mutton', 'prawn', 'fish', 'egg', 'paneer', 'chana', 'potato', 'veg', 'none']
+export const PIC_COLOURS = ['red', 'green', 'white', 'yellow', 'brown']
 export const RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
@@ -13,7 +17,7 @@ export const RESPONSE_SCHEMA = {
     someone_talks: { ...B, description: 'Video: true only if a human voice talks or narrates (background music, song lyrics, humming and sound effects do not count). Written text sources: true.' },
     language_code: { ...S, description: 'ISO 639-1 code of the language actually spoken or written in the source, e.g. te, hi, ta, kn, ml, en' },
     language_name: { ...S, description: 'English name of that language' },
-    title: S,
+    title: { ...S, description: 'the dish\'s own name as the source gives it (video title or what the cook calls it, the caption, the page heading, or the note). In English letters; keep the regional name the cook uses, e.g. "Gongura Mutton", "Hyderabadi Hara Chicken Curry". Drop channel names, emojis, hashtags and words like "recipe", "easy", "quick", "restaurant style" unless they are part of the dish\'s name. Never invent a name.' },
     base_servings: { ...N, description: 'how many people the quantities below feed' },
     servings_estimated: { ...B, description: 'true if the source never said how many it serves' },
     time_minutes: N,
@@ -21,6 +25,17 @@ export const RESPONSE_SCHEMA = {
     category: { ...S, enum: CATEGORIES },
     cuisine: S,
     tags: { type: 'ARRAY', items: S },
+    picture: {
+      type: 'OBJECT',
+      description: 'How the finished dish looks, for its drawing in the app',
+      properties: {
+        form: { ...S, enum: PIC_FORMS, description: 'what the finished dish IS as it is served: a sandwich is "sandwich" even with palak in it; biryani, pulao, fried rice are "rice"; fries, roasts, kebabs, tikka, dry sabzi are "dry_plate"; vada, pakora, bajji, bonda, cutlet, tikki are "fried_snack"; samosa and kachori are "samosa"; roti, paratha, naan, puri are "flatbread"' },
+        main: { ...S, enum: PIC_MAINS, description: 'the main ingredient you would see in it ("none" when nothing stands out). Cheese is not paneer: paneer only when the dish has paneer itself' },
+        colour: { ...S, enum: PIC_COLOURS, description: 'the colour of the gravy, filling or main part as it is served' },
+        cheese: { ...B, description: 'true when melted or sliced cheese is visible in the served dish' },
+      },
+      required: ['form', 'main', 'colour', 'cheese'],
+    },
     source_actions: {
       type: 'ARRAY',
       description: 'EVERY separate thing the cook does, in order, before writing steps. Exhaustive: washing, soaking, cutting, each addition, each stir, each wait.',
@@ -54,7 +69,7 @@ export const RESPONSE_SCHEMA = {
     swatch_preferences: { type: 'ARRAY', items: { ...S, enum: SWATCHES } },
     font_mood: { ...S, enum: FONT_MOODS },
   },
-  required: ['is_recipe', 'someone_talks', 'language_code', 'language_name', 'title', 'base_servings', 'servings_estimated', 'time_minutes', 'veg', 'category', 'cuisine', 'tags', 'source_actions', 'ingredients', 'steps', 'swatch_preferences', 'font_mood'],
+  required: ['is_recipe', 'someone_talks', 'language_code', 'language_name', 'title', 'base_servings', 'servings_estimated', 'time_minutes', 'veg', 'category', 'cuisine', 'tags', 'picture', 'source_actions', 'ingredients', 'steps', 'swatch_preferences', 'font_mood'],
 }
 // the model writes fields in this order, so it lists every action BEFORE it writes the steps
 RESPONSE_SCHEMA.propertyOrdering = Object.keys(RESPONSE_SCHEMA.properties)
@@ -146,6 +161,7 @@ export function validateRecipe(raw) {
       base_servings: base, servings_estimated: raw.servings_estimated === true, time_minutes: Math.round(time), veg: raw.veg, category,
       cuisine: str(raw.cuisine), tags, ingredients, steps, action_count: actions.length,
       swatch_preferences, font_mood: FONT_MOODS.includes(raw.font_mood) ? raw.font_mood : 'elegant',
+      picture: PIC_FORMS.includes(raw.picture?.form) ? { form: raw.picture.form, main: PIC_MAINS.includes(raw.picture.main) ? raw.picture.main : 'none', colour: PIC_COLOURS.includes(raw.picture.colour) ? raw.picture.colour : 'red', cheese: raw.picture.cheese === true } : null,
     },
   }
 }

@@ -336,3 +336,11 @@ test('an edited recipe gets its nutrition again: matched foods reused, new ones 
   assert.equal((await t.app.inject({ method: 'POST', url: '/v1/recipe/nutrition', payload: { base_servings: 2, ingredients: [] } })).statusCode, 401)
   await t.close()
 })
+
+test('the model describes the dish picture; a bad description is dropped, never trusted', async () => {
+  const { validateRecipe } = await import('../src/recipe.js')
+  const ok = validateRecipe(goodRaw({ title: 'Palak Corn Cheese Sandwich', picture: { form: 'sandwich', main: 'veg', colour: 'green', cheese: true } }))
+  assert.deepEqual(ok.recipe.picture, { form: 'sandwich', main: 'veg', colour: 'green', cheese: true })
+  assert.equal(validateRecipe(goodRaw({ picture: { form: 'spaceship', main: 'veg', colour: 'green' } })).recipe.picture, null)
+  assert.equal(validateRecipe(goodRaw()).recipe.picture, null) // older answers without one still work
+})

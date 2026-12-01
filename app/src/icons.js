@@ -17,6 +17,7 @@ export const EXTRA_SYMBOLS = `
 <symbol id="d-roti" viewBox="0 0 200 200"><g ${S3}><ellipse cx="100" cy="176" rx="84" ry="9" fill="#000" opacity=".13" stroke="none"/><ellipse cx="100" cy="152" rx="90" ry="24" fill="#fff"/><ellipse cx="100" cy="152" rx="72" ry="16" fill="#fbfaf8" stroke="#7d9bc4"/><ellipse cx="100" cy="140" rx="74" ry="22" fill="#f1d49a"/><ellipse cx="100" cy="130" rx="74" ry="22" fill="#f1d49a"/><ellipse cx="100" cy="120" rx="74" ry="22" fill="#f4dca8"/><g fill="#6a3a22" stroke="none" opacity=".75"><ellipse cx="70" cy="116" rx="6" ry="3"/><ellipse cx="96" cy="110" rx="4" ry="2"/><ellipse cx="120" cy="122" rx="7" ry="3"/><ellipse cx="136" cy="112" rx="4" ry="2"/><ellipse cx="88" cy="128" rx="5" ry="2.4"/><ellipse cx="110" cy="132" rx="3" ry="1.6"/></g><path d="M100 120L174 120A74 22 0 0 1 100 142Z" fill="#e9c27c"/></g></symbol>
 <symbol id="d-pasta" viewBox="0 0 200 200"><g ${S3}><ellipse cx="100" cy="176" rx="84" ry="9" fill="#000" opacity=".13" stroke="none"/><ellipse cx="100" cy="152" rx="90" ry="24" fill="#fff"/><ellipse cx="100" cy="152" rx="72" ry="16" fill="#fbfaf8" stroke="#7d9bc4"/><path d="M40 138C40 104 70 92 100 92C130 92 160 104 160 138C140 152 60 152 40 138Z" fill="#f2c230"/><g fill="none" stroke="var(--ink)" stroke-width="2.2" opacity=".55"><path d="M52 132C64 112 80 140 94 118C106 100 118 136 132 116C140 106 148 120 150 128"/><path d="M58 120C70 104 86 126 100 108C112 96 126 122 142 110"/><path d="M60 140C76 128 92 146 108 130C120 120 134 140 148 134"/></g><path d="M78 110C86 96 116 96 122 110C116 122 86 124 78 110Z" fill="#d9452b"/><path d="M104 98C110 88 122 90 124 98C118 104 110 104 104 98Z" fill="#5fa04e" stroke-width="2.2"/><path d="M84 104C82 94 92 90 98 96C94 102 90 104 84 104Z" fill="#5fa04e" stroke-width="2.2"/></g></symbol>
 <symbol id="d-idli" viewBox="0 0 200 200"><g ${S3}><ellipse cx="100" cy="176" rx="84" ry="9" fill="#000" opacity=".13" stroke="none"/><ellipse cx="100" cy="152" rx="90" ry="24" fill="#fff"/><ellipse cx="100" cy="152" rx="72" ry="16" fill="#fbfaf8" stroke="#7d9bc4"/><path d="M30 140C30 120 44 112 62 112C80 112 94 120 94 140C80 148 44 148 30 140Z" fill="#fbf8f0"/><path d="M84 132C84 110 100 102 118 102C136 102 150 110 150 132C136 140 98 140 84 132Z" fill="#fbf8f0"/><path d="M58 154C58 136 72 128 88 128C104 128 118 136 118 154C104 160 72 160 58 154Z" fill="#fbf8f0"/><ellipse cx="150" cy="146" rx="22" ry="11" fill="#efe6d6"/><ellipse cx="150" cy="144" rx="17" ry="7" fill="#5fa04e"/></g></symbol>
+<symbol id="d-fritters" viewBox="0 0 200 200"><g ${S3}><ellipse cx="100" cy="176" rx="84" ry="9" fill="#000" opacity=".13" stroke="none"/><ellipse cx="100" cy="152" rx="90" ry="24" fill="#fff"/><ellipse cx="100" cy="152" rx="72" ry="16" fill="#fbfaf8" stroke="#7d9bc4"/><ellipse cx="66" cy="132" rx="30" ry="15" fill="#e9b45a"/><ellipse cx="132" cy="130" rx="30" ry="15" fill="#e9b45a"/><ellipse cx="100" cy="146" rx="30" ry="15" fill="#e9b45a"/><ellipse cx="100" cy="112" rx="28" ry="14" fill="#e9b45a"/><g fill="#6a3a22" stroke="none" opacity=".6"><circle cx="56" cy="128" r="2"/><circle cx="72" cy="136" r="2.4"/><circle cx="124" cy="126" r="2"/><circle cx="140" cy="134" r="2.4"/><circle cx="92" cy="142" r="2.2"/><circle cx="108" cy="150" r="2"/><circle cx="92" cy="108" r="2"/><circle cx="110" cy="116" r="2.4"/></g><g fill="#5fa04e" stroke="none"><ellipse cx="62" cy="126" rx="3.4" ry="1.6" transform="rotate(-20 62 126)"/><ellipse cx="136" cy="126" rx="3.4" ry="1.6" transform="rotate(25 136 126)"/><ellipse cx="104" cy="142" rx="3.4" ry="1.6"/><ellipse cx="98" cy="110" rx="3.4" ry="1.6" transform="rotate(-30 98 110)"/></g><ellipse cx="160" cy="160" rx="18" ry="8" fill="#efe6d6"/><ellipse cx="160" cy="158" rx="13" ry="5" fill="#5fa04e"/></g></symbol>
 <symbol id="d-samosa" viewBox="0 0 200 200"><g ${S3}><ellipse cx="100" cy="176" rx="84" ry="9" fill="#000" opacity=".13" stroke="none"/><ellipse cx="100" cy="152" rx="90" ry="24" fill="#fff"/><ellipse cx="100" cy="152" rx="72" ry="16" fill="#fbfaf8" stroke="#7d9bc4"/><path d="M36 146L78 74L112 146Z" fill="#e9b45a"/><path d="M78 74L112 146L124 136Z" fill="#d9a441"/><path d="M90 150L130 82L166 150Z" fill="#e9b45a"/><path d="M130 82L166 150L176 140Z" fill="#d9a441"/><path d="M48 140L56 128M64 142L70 130M104 144L110 132M120 146L126 134M140 146L146 134" fill="none" stroke-width="2.4" opacity=".6"/><ellipse cx="60" cy="160" rx="18" ry="8" fill="#efe6d6"/><ellipse cx="60" cy="158" rx="13" ry="5" fill="#5fa04e"/></g></symbol>
 <symbol id="i-fish" viewBox="0 0 64 64"><g ${G}><path d="M6 32C14 18 38 16 50 30L60 20V44L50 34C38 48 14 46 6 32Z" fill="#9fb8c8"/><circle cx="18" cy="30" r="2.4" fill="var(--ink)" stroke="none"/><path d="M28 24C31 29 31 35 28 40" fill="none"/></g></symbol>
 <symbol id="i-garlic" viewBox="0 0 64 64"><g ${G}><path d="M32 8C33 16 46 22 48 36C50 50 40 56 32 56C24 56 14 50 16 36C18 22 31 16 32 8Z" fill="#f6eff4"/><path d="M32 18C26 28 24 42 28 54M32 18C38 28 40 42 36 54" fill="none" opacity=".55"/></g></symbol>
@@ -205,8 +206,42 @@ export function coverSymbol(id) {
   return body && `<symbol id="${id}" viewBox="0 0 200 200">${body}</symbol>`
 }
 
+/**
+ * The picture from the reader's own description of the dish (recipe.picture: form, main, colour, cheese). This is
+ * what decides it for every recipe read since 2026-12-01; older recipes fall back to the word rules below.
+ */
+const MAINS_OK = ['chicken', 'mutton', 'prawn', 'fish', 'egg', 'paneer', 'chana', 'potato', 'veg', 'none']
+function fromPicture(p) {
+  const main = MAINS_OK.includes(p.main) ? p.main : 'none'
+  // the crayon print has no brown (dark brown prints as solid ink and hides the pieces): brown gravies use the red-brown one
+  const colour = GRAVY[p.colour] ? p.colour : 'red'
+  switch (p.form) {
+    case 'curry_bowl': case 'soup_bowl': return `c-bowl-${colour}-${main}`
+    case 'dal_bowl': return main === 'none' ? 'd-dal' : `c-bowl-yellow-${main}`
+    case 'salad': return 'c-bowl-green-veg'
+    case 'rice': return `c-rice-${['yellow', 'red', 'brown'].includes(colour) ? 'yellow' : 'white'}-${main}`
+    case 'dry_plate': return main !== 'none' && main !== 'potato' ? `c-plate-dry-${main}` : 'd-plate'
+    case 'sandwich': return `c-sand-${FILL[colour] ? colour : 'green'}-${p.cheese ? 'cheese' : 'plain'}`
+    case 'burger': return 'd-burger'
+    case 'pizza': return 'd-pizza'
+    case 'wrap': return 'd-wrap'
+    case 'flatbread': return 'd-roti'
+    case 'pasta': return 'd-pasta'
+    case 'noodles': return 'd-plate'
+    case 'idli': return 'd-idli'
+    case 'dosa': return 'd-dosa'
+    case 'fried_snack': return 'd-fritters'
+    case 'samosa': return 'd-samosa'
+    case 'drink': return 'd-lassi'
+    case 'dessert_bowl': return 'd-dessert'
+    case 'sweet_balls': return 'd-jamun'
+    default: return null
+  }
+}
+
 /** The finished dish for the recipe header and cards. */
 export function coverFor(r) {
+  if (r.picture?.form) { const id = fromPicture(r.picture); if (id) return id }
   const t = `${r.title || ''} ${(r.tags || []).join(' ')}`.toLowerCase()
   const title = String(r.title || '').toLowerCase()
   // what the dish IS comes first (a "Palak Corn Cheese Sandwich" is a sandwich, not a palak curry): by its name
@@ -217,6 +252,7 @@ export function coverFor(r) {
   if (/pasta|spaghetti|penne|macaroni|fusilli|lasagn|alfredo|arrabbiata/.test(title)) return 'd-pasta'
   if (/\bidl[iy]s?\b/.test(title)) return 'd-idli'
   if (/samosa|kachori/.test(title)) return 'd-samosa'
+  if (/\bvadas?\b|vadai|pakod?r?as?\b|pakoda|bajji|bhaji|bonda|cutlet|tikki|fritter/.test(title)) return 'd-fritters'
   if (/\broti\b|chapat|paratha|parotta|naan|kulcha|phulka|\bpuri\b|poori|bhatura|thepla|flatbread/.test(title)) return 'd-roti'
   if (/dosa|uttapam|pesarattu/.test(t)) return 'd-dosa'
   if (/lassi|shake|smoothie|juice|milkshake|buttermilk|chaas|\bchai\b|\btea\b|coffee/.test(t) || r.category === 'Drinks') return 'd-lassi'

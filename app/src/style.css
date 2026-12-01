@@ -35,7 +35,7 @@ body{display:flex;justify-content:center;align-items:center}
 .screen{bottom:var(--kb,0px);transition:bottom .25s var(--ease)}
 html.kb .tabbar{display:none!important}
 .screen.on{z-index:2}.screen.leaving{z-index:1;pointer-events:none}
-.scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:calc(env(safe-area-inset-top) + 22px) 22px 92px;scrollbar-width:none}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:calc(env(safe-area-inset-top) + 4px) 22px 92px;scrollbar-width:none}
 .scroll::-webkit-scrollbar{display:none}
 
 /* header */
