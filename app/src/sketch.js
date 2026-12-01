@@ -41,14 +41,16 @@ export function sketchSymbol(sym, doc = document) {
     // drop-shadows (black blobs) and white shine lines mean nothing in a pencil sketch
     if (fill && /^#0{3}(0{3})?$/.test(fill)) { el.remove(); continue }
     if (stroke && !isInk(stroke)) {
+      // coloured lines keep their colour as a crayon (noodles mustard, the naruto swirl red); pure white shine goes
       const L = lum(stroke)
-      if (L != null && L > 0.86) { el.remove(); continue }
-      el.setAttribute('stroke', 'var(--ink)')
+      if (L != null && L > 0.93) { el.remove(); continue }
+      const v = /^var\((--[a-z]+)\s*(?:,\s*([^)]+))?\)$/.exec(stroke.trim())
+      el.setAttribute('stroke', v ? `var(${v[1]}${v[2] ? ', ' + spot(v[2]) : ''})` : spot(stroke))
     }
     if (fill && !isInk(fill)) {
       // `var(--c, #colour)`: the caller's colour (already a spot ink, see sk()) or this default, sorted too
-      const v = /^var\(--c\s*(?:,\s*([^)]+))?\)$/.exec(fill.trim())
-      el.setAttribute('style', `fill:${v ? `var(--c${v[1] ? ', ' + spot(v[1]) : ''})` : spot(fill)}`)
+      const v = /^var\((--[a-z]+)\s*(?:,\s*([^)]+))?\)$/.exec(fill.trim())
+      el.setAttribute('style', `fill:${v ? `var(${v[1]}${v[2] ? ', ' + spot(v[2]) : ''})` : spot(fill)}`)
     }
     if (sw) el.setAttribute('stroke-width', String(Math.round(parseFloat(sw) * 0.85 * 100) / 100))
   }

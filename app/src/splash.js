@@ -3,6 +3,7 @@
 import splashHtml from './splash.html?raw'
 import { sound } from './sound.js'
 
+import { spot } from './sketch.js'
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)]
 const clamp01 = (x) => Math.max(0, Math.min(1, x)), eo = (t) => 1 - Math.pow(1 - clamp01(t), 3), ei = (t) => Math.pow(clamp01(t), 2)
 const seg = (t, a, b) => clamp01((t - a) / (b - a))
@@ -19,11 +20,11 @@ addEventListener('resize',()=>{if(!sp.done)fitSplash()});
 function buildSplash(){fitSplash();
   $('#uten').innerHTML='';$('#floorSh').innerHTML='';$('#foods').innerHTML='';
   UT.forEach(u=>{u.sh=mk('ellipse',{cx:u.x,cy:FLOOR+34,rx:26,ry:7,fill:'#17130f',opacity:0},$('#floorSh'));
-    u.g=mk('g',{},$('#uten'));const use=mk('use',{href:'#'+u.id,x:-24,y:-90,width:48,height:180},u.g);if(u.hc)use.style.setProperty('--h',u.hc)});
+    u.g=mk('g',{},$('#uten'));const use=mk('use',{href:'#sk-'+u.id,x:-24,y:-90,width:48,height:180},u.g);if(u.hc)use.style.setProperty('--h',spot(u.hc))});
   const spots=[[168,436],[222,428],[196,470],[154,482],[238,470],[196,418]],ids=['i-noodle','i-noodle','i-noodle','i-noodle','i-noodle','i-noodle'];
-  sp.foods=spots.map((s,i)=>{const g=mk('g',{opacity:0},$('#foods'));mk('use',{href:'#'+ids[i],x:-27,y:-27,width:54,height:54},g);return{g,tx:s[0],ty:s[1],t0:T.toss+.08+i*.07,dur:.92,spin:(i%2?1:-1)*(280+i*60)}});
+  sp.foods=spots.map((s,i)=>{const g=mk('g',{opacity:0},$('#foods'));mk('use',{href:'#sk-'+ids[i],x:-27,y:-27,width:54,height:54},g);return{g,tx:s[0],ty:s[1],t0:T.toss+.08+i*.07,dur:.92,spin:(i%2?1:-1)*(280+i*60)}});
   $('#plateG').setAttribute('transform','translate(196 452)');
-  $('#topG').innerHTML='';sp.tops=[['i-chashu',60,150,486,3.05],['i-naruto',50,158,414,3.15],['i-egg',58,242,432,3.25],['i-scallion',22,214,490,3.38],['i-scallion',22,238,476,3.45],['i-scallion',22,196,500,3.52]].map(a=>{const g=mk('g',{opacity:0},$('#topG'));mk('use',{href:'#'+a[0],x:-a[1]/2,y:-a[1]/2,width:a[1],height:a[1]},g);return{g,tx:a[2],ty:a[3],t0:a[4]}});
+  $('#topG').innerHTML='';sp.tops=[['i-chashu',60,150,486,3.05],['i-naruto',50,158,414,3.15],['i-egg',58,242,432,3.25],['i-scallion',22,214,490,3.38],['i-scallion',22,238,476,3.45],['i-scallion',22,196,500,3.52]].map(a=>{const g=mk('g',{opacity:0},$('#topG'));mk('use',{href:'#sk-'+a[0],x:-a[1]/2,y:-a[1]/2,width:a[1],height:a[1]},g);return{g,tx:a[2],ty:a[3],t0:a[4]}});
   $('#steamG').innerHTML='';sp.steam=[-46,-16,14,44,-2].map((dx,i)=>{const g=mk('g',{opacity:0},$('#steamG'));mk('path',{d:'M0 0C-12 -16 12 -30 0 -46S-12 -76 0 -92',fill:'none',stroke:'#aaa299','stroke-width':5.5,'stroke-linecap':'round'},g);return{g,dx,i}});
 }
 function bounceH(tau,H){ // height above floor, with impacts counted

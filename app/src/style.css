@@ -45,7 +45,6 @@ body{display:flex;justify-content:center;align-items:center}
 .linkbtn{display:block;margin:16px auto 0;color:var(--muted);font-size:16px;text-decoration:underline;text-underline-offset:3px}
 
 .mascot{display:block;width:min(290px,76%);height:auto;margin:-6px auto 10px} /* transparent: sits on our paper */
-html[data-theme=dark] .mascot{background:#f2eee9;border-radius:26px;padding:12px} /* black glasses need light paper behind */
 #signinHero{font-size:34px;line-height:1.12}
 
 /* inputs: outlined, paper inside */
@@ -236,9 +235,11 @@ input[type=color]{width:100%;height:46px;border:0;border-radius:14px;background:
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-/* SPLASH: always cream, whatever the theme (its own drawings, untouched by the sketch style) */
-html.splashing,html.splashing body{background:#fdf6ea!important}
-#splash{position:fixed;inset:0;z-index:100;background:#fdf6ea;--ink:#17130f;transition:opacity .45s}
+/* SPLASH: always the light paper, whatever the theme; the same crayon-print drawings as the app */
+html.splashing,html.splashing body{background:#f2efe9!important}
+#splash{position:fixed;inset:0;z-index:100;background:#f2efe9;transition:opacity .45s;
+  --paper:#f2efe9;--ink:#1d1b1a;--sBlue:#2140c4;--sRed:#ec3b1d;--sYellow:#f1b51c;--sGreen:#2f8a4a}
 #splash.out{opacity:0;pointer-events:none}
 #splash svg{width:100%;height:100%;display:block;overflow:visible}
+#sp>g:not(#floorSh){filter:url(#rough)}
 #title .gl{fill-opacity:0;stroke-opacity:0}
