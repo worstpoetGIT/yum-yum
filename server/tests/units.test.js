@@ -94,7 +94,7 @@ test('validation catches every rule the product depends on', () => {
 test('long ingredient keys are fine; a step grouping many quick additions is a warning, not a rejection', () => {
   const r = goodRaw()
   r.ingredients[3].key = 'kashmiri_red_chilli_powder'
-  r.steps[2].text = 'Add {turmeric} of turmeric powder and {kashmiri_red_chilli_powder} of Kashmiri chilli powder, stir for 30 seconds until fragrant.'
+  r.steps[2].text = 'Add {turmeric} of turmeric powder and {kashmiri_red_chilli_powder} of Kashmiri chilli powder. Stir for 30 seconds until fragrant.'
   r.source_actions.push({ t: '', action: 'a' }, { t: '', action: 'b' }, { t: '', action: 'c' })
   r.steps[2].covers = [5, 6, 7, 8]
   const v = validateRecipe(r)
@@ -104,7 +104,7 @@ test('long ingredient keys are fine; a step grouping many quick additions is a w
 
 test('counted items lose the "of": "{egg} of eggs" becomes "{egg} eggs", weights keep it', () => {
   const r = goodRaw()
-  r.steps[0].text = 'Lower {egg} of eggs into boiling water, boil 9 minutes, cool and peel without breaking the white.'
+  r.steps[0].text = 'Lower {egg} of eggs into boiling water, boil 9 minutes. Cool and peel without breaking the white.'
   const v = validateRecipe(r)
   assert.match(v.recipe.steps[0].text, /^Lower \{egg\} eggs/)
   assert.match(v.recipe.steps[1].text, /\{onion\} of onions/)
@@ -119,14 +119,14 @@ test('named spice products are not vague', () => {
 
 test('naming the spices in the step is allowed even when the word spices appears', () => {
   const r = goodRaw()
-  r.steps[2].text = 'Add the spices, {turmeric} of turmeric powder and {rcp} of red chilli powder, and cook for 30 seconds until fragrant.'
+  r.steps[2].text = 'Add the spices, {turmeric} of turmeric powder and {rcp} of red chilli powder, and cook for 30 seconds. Stop when fragrant.'
   assert.deepEqual(validateRecipe(r).errors, [])
 })
 
 test('no step cap: forty detailed steps are fine', () => {
   const r = goodRaw()
   r.source_actions = Array.from({ length: 40 }, (_, i) => ({ t: '', action: `a${i}` }))
-  r.steps = Array.from({ length: 40 }, (_, i) => ({ title: `Step ${i + 1}`, text: 'Stir gently on low heat for two minutes until the surface looks glossy and even.', covers: [i + 1] }))
+  r.steps = Array.from({ length: 40 }, (_, i) => ({ title: `Step ${i + 1}`, text: 'Stir gently on low heat for two minutes. Stop when the surface looks glossy and even.', covers: [i + 1] }))
   assert.deepEqual(validateRecipe(r).errors, [])
 })
 
@@ -154,4 +154,45 @@ test('quota: per-phone and shared limits, refunds, and cache expiry', () => {
   assert.deepEqual(s.getCache('k', 60, 1000 + 86400000), { x: 1 })
   assert.equal(s.getCache('k', 60, 1000 + 61 * 86400000), null)
   s.close()
+})
+
+test('an ingredient added in several steps must give each step its share, not the whole amount again', () => {
+  const withSteps = (a, b) => goodRaw({ steps: [goodRaw().steps[0],
+    { title: 'Fry the onions', text: `Heat ${a} of oil on medium heat and fry {onion} of onions for 8 minutes. Stop when golden brown.`, covers: [3, 4] },
+    { title: 'Add the spices', text: `Add ${b} of oil, {turmeric} of turmeric powder and {rcp} of red chilli powder and cook for 30 seconds. Do not let it burn.`, covers: [5] }] })
+  // the same full {oil} twice: rejected, so the model is asked to fix it
+  assert.match(validateRecipe(withSteps('{oil}', '{oil}')).errors.join(), /\{oil\} appears 2 times/)
+  // shares that add up: accepted and kept
+  const ok = validateRecipe(withSteps('{oil:2/3}', '{oil:1/3}'))
+  assert.deepEqual(ok.errors, [])
+  assert.match(ok.recipe.steps[1].text, /\{oil:2\/3\}/)
+  // shares above the whole, or nonsense shares: rejected
+  assert.match(validateRecipe(withSteps('{oil:2/3}', '{oil:2/3}')).errors.join(), /more than the whole/)
+  assert.match(validateRecipe(withSteps('{oil:3/2}', '{oil:1/3}')).errors.join(), /not a valid share/)
+  // last repair round: accept, but never show a guessed number: the amount stays on the first use, later ones say "some"
+  const last = validateRecipe(withSteps('{oil}', '{oil}'), { lenient: true })
+  assert.deepEqual(last.errors, [])
+  assert.match(last.recipe.steps[1].text, /Heat \{oil\} of oil/)
+  assert.match(last.recipe.steps[2].text, /Add some oil, \{turmeric\}/)
+})
+
+test('a counted ingredient with a share still drops the "of"', () => {
+  const r = goodRaw({ steps: [{ title: 'Boil the eggs', text: 'Lower {egg:1/2} of eggs into boiling water, then cool them. Peel them in cold water.', covers: [1, 2] },
+    { title: 'Fry', text: 'Heat {oil} of oil and fry {onion} of onions, then add {egg:1/2} eggs, {turmeric} of turmeric and {rcp} of chilli. Cook for a minute.', covers: [3, 4, 5] }] })
+  const v = validateRecipe(r)
+  assert.deepEqual(v.errors, [])
+  assert.match(v.recipe.steps[0].text, /Lower \{egg:1\/2\} eggs/)
+})
+
+test('merged stages and one-line steps are sent back for repair, but only warned about on the last round', () => {
+  const r = goodRaw({ source_actions: Array.from({ length: 7 }, (_, i) => ({ t: `0${i}:00`, action: `action ${i + 1}` })) })
+  r.steps[1].covers = [3, 4, 5, 6, 7]
+  r.steps[2].covers = [5]
+  r.steps[2].text = 'Add {turmeric} of turmeric powder and {rcp} of red chilli powder and cook for 30 seconds until fragrant.'
+  const strict = validateRecipe(r).errors.join('\n')
+  assert.match(strict, /step 2 covers 5 source actions/)
+  assert.match(strict, /step 3 is one sentence/)
+  const last = validateRecipe(r, { lenient: true })
+  assert.deepEqual(last.errors, [])
+  assert.equal(last.warnings.filter((w) => /covers 5|one sentence/.test(w)).length, 2)
 })

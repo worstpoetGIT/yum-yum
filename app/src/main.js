@@ -384,11 +384,15 @@ const plainName = (n) => String(n).split('(')[0].split(',')[0].trim().toLowerCas
  */
 function stepText(text) {
   const r = cur.entry.recipe
-  return esc(text).replace(/\{([a-z][a-z0-9_]*)\}/g, (m, k, at, whole) => {
+  return esc(text).replace(/\{([a-z][a-z0-9_]*)(?::(\d+)\/(\d+))?\}/g, (m, k, n, d, at, whole) => {
     const g = r.ingredients.find((x) => x.key === k)
     if (!g) return ''
+    // {oil:1/3}: this step uses a third of the listed oil
+    const share = d ? +n / +d : 1
     const o = cur.entry.overrides?.[k]
-    const amount = o || (g.unit === 'pcs' ? Math.max(1, Math.round(g.qty * cur.entry.stomachs / r.base_servings)) : amountOf(g))
+    const q = g.qty * cur.entry.stomachs / r.base_servings * share
+    const amount = o ? (share === 1 ? o : o.replace(/\d+(?:[.,]\d+)?/, (x) => String(+(parseFloat(x.replace(',', '.')) * share).toFixed(2))))
+      : g.unit === 'pcs' ? Math.max(1, Math.round(q)) : fmtQ(q, g.unit)
     const name = plainName(g.name)
     const after = whole.slice(at + m.length, at + m.length + 48).toLowerCase()
     // the name (or its main word, ignoring plurals) already follows the amount: leave it
@@ -428,7 +432,7 @@ async function drawRecipe() {
 }
 // ---------- edit a saved recipe (any: read from a link, a video or a note)
 const UNITS = ['g', 'ml', 'tsp', 'tbsp', 'pcs']
-const TOK = /\{([a-z][a-z0-9_]*)\}/g
+const TOK = /\{([a-z][a-z0-9_]*)(?::(\d+\/\d+))?\}/g
 let editing = null // { orig: recipe }
 function growTA(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px' }
 function ingRow(g = {}) {
@@ -437,8 +441,8 @@ function ingRow(g = {}) {
     <input class="ein en" value="${esc(g.name || '')}" placeholder="Ingredient" aria-label="Ingredient"><button class="ex" aria-label="Remove">×</button></div>`
 }
 function stepRow(st = {}, r) {
-  // {key} tokens show as [Ingredient name]: readable, and turned back into amounts on save
-  const text = String(st.text || '').replace(TOK, (m, k) => { const g = r.ingredients.find((x) => x.key === k); return g ? `[${g.name}]` : '' })
+  // {key} tokens show as [Ingredient name] ({key:1/2} as [1/2 Ingredient name]): readable, and turned back into amounts on save
+  const text = String(st.text || '').replace(TOK, (m, k, sh) => { const g = r.ingredients.find((x) => x.key === k); return g ? `[${sh ? sh + ' ' : ''}${g.name}]` : '' })
   return `<li><div class="sb"><input class="ein st" value="${esc(st.title || '')}" placeholder="Step title"><textarea class="ein sx" rows="2" placeholder="What to do">${esc(text)}</textarea></div><button class="ex" aria-label="Remove">×</button></li>`
 }
 function bindEdit() {
@@ -482,7 +486,7 @@ $('#eSave').onclick = async () => {
   // [Name] back to {key}: by the ingredient's name now, or what it was called before
   const byName = (n) => { const l = n.trim().toLowerCase(); return ings.find((g) => g.name.toLowerCase() === l) || ings.find((g) => o.ingredients.find((x) => x.key === g.key)?.name.toLowerCase() === l) }
   const steps = $$('#eSteps li').map((li) => ({ title: li.querySelector('.st').value.trim(), text: li.querySelector('.sx').value.trim() }))
-    .filter((st) => st.text).map((st, i) => ({ ...(o.steps[i] || {}), title: st.title || `Step ${i + 1}`, text: st.text.replace(/\[([^\]]+)\]/g, (m, n) => { const g = byName(n); return g ? `{${g.key}}` : n }) }))
+    .filter((st) => st.text).map((st, i) => ({ ...(o.steps[i] || {}), title: st.title || `Step ${i + 1}`, text: st.text.replace(/\[(?:(\d+)\/(\d+)\s+)?([^\]]+)\]/g, (m, a, b, n) => { const g = byName(n); return g ? (b && +a > 0 && +a < +b ? `{${g.key}:${a}/${b}}` : `{${g.key}}`) : n }) }))
   if (!steps.length) return toast('Add at least one step')
   const base = parseFloat($('#eServ').value) || o.base_servings
   const recipe = { ...o, title, base_servings: base, time_minutes: parseInt($('#eTime').value, 10) || o.time_minutes, ingredients: ings, steps, edited: true }

@@ -75,19 +75,22 @@ export const RESPONSE_SCHEMA = {
 RESPONSE_SCHEMA.propertyOrdering = Object.keys(RESPONSE_SCHEMA.properties)
 
 const KEY_RE = /^[a-z][a-z0-9_]{0,39}$/
-const TOKEN_RE = /\{([a-z][a-z0-9_]*)\}/g
+// {key} is the whole amount; {key:1/3} is a share of it, for an ingredient added in several steps
+const TOKEN_RE = /\{([a-z][a-z0-9_]*)(?::(\d+)\/(\d+))?\}/g
 // "add the masala" without naming the spices is exactly what Boss does not want
 const VAGUE_RE = /\b(add|mix in|stir in|sprinkle|toss in|put in)\s+(the\s+|all\s+the\s+|some\s+|your\s+)?(spices|spice mix|masala|masala powder|dry spices|whole spices|seasonings?)\b/i
 
 const VAGUE_NAME_RE = /^(spices|masala|spice mix|mixed spices|seasoning)$|\bwhole\s+(biryani\s+|garam\s+)?(spices|masala)\b/i
 const MAX_STEP_WORDS = 120
-const MAX_ACTIONS_PER_STEP = 3 // advisory only: what matters is that every action is covered and each step stays short
+const MAX_ACTIONS_PER_STEP = 3 // the aim (prompt rule 3); 4 quick additions (a tempering) are still fine
+const HARD_ACTIONS_PER_STEP = 4 // more than this means separate stages were merged (Boss: never summarise): sent back for repair
+const MIN_SENTENCES = 2 // prompt rule 6: 2 to 5 sentences (heat, time, how it looks when ready, a mistake to avoid)
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN)
 const str = (v) => (typeof v === 'string' ? v.trim() : '')
 
 /** Check an LLM answer and return a cleaned recipe. `errors` must be empty to accept it; `warnings` are informational. */
-export function validateRecipe(raw) {
+export function validateRecipe(raw, { lenient = false } = {}) {
   const errors = [], warnings = []
   if (!raw || typeof raw !== 'object') return { errors: ['the answer is not an object'], warnings, recipe: null }
   if (raw.is_recipe === false) return { errors, warnings, recipe: null, notRecipe: true }
@@ -127,6 +130,8 @@ export function validateRecipe(raw) {
   const covered = new Set()
   const steps = []
   const used = new Set()
+  const uses = new Map() // key -> the share of it each token gives (1 = all of it)
+  const unsure = new Set() // last resort after the repair rounds: the amount shows on the first use only; later ones say "some", never a guessed number
   if (!Array.isArray(raw.steps) || !raw.steps.length) errors.push('steps must not be empty')
   else if (raw.steps.length > 80) errors.push('too many steps (max 80)')
   else raw.steps.forEach((st, i) => {
@@ -137,14 +142,33 @@ export function validateRecipe(raw) {
     if (words > MAX_STEP_WORDS) errors.push(`step ${i + 1} is ${words} words: split it into smaller steps, one stage each`)
     const cov = Array.isArray(st?.covers) ? st.covers.filter((n) => Number.isInteger(n)) : []
     if (!cov.length) errors.push(`step ${i + 1}: covers must list which source_actions it explains`)
-    if (cov.length > MAX_ACTIONS_PER_STEP) warnings.push(`step ${i + 1} covers ${cov.length} actions`)
+    // on the last repair round these two are only warnings: a slightly merged recipe beats no recipe
+    const soft = lenient ? warnings : errors
+    if (cov.length > HARD_ACTIONS_PER_STEP) soft.push(`step ${i + 1} covers ${cov.length} source actions (${cov.join(', ')}): split it into separate steps covering at most ${MAX_ACTIONS_PER_STEP} each, one stage per step`)
+    else if (cov.length > MAX_ACTIONS_PER_STEP) warnings.push(`step ${i + 1} covers ${cov.length} actions`)
+    const sentences = text.split(/[.!?](?:\s|$)/).filter((x) => x.trim().split(/\s+/).length >= 3).length
+    if (text.length >= 20 && sentences < MIN_SENTENCES) soft.push(`step ${i + 1} is one sentence: explain it in 2 to 5 sentences (heat, how long, what it looks or smells like when ready, one mistake to avoid)`)
     for (const n of cov) { if (n < 1 || n > actions.length) errors.push(`step ${i + 1}: covers ${n}, which is not a source action number`); else covered.add(n) }
-    const tokens = [...text.matchAll(TOKEN_RE)].map((m) => m[1])
-    for (const k of tokens) { if (!keys.has(k)) errors.push(`step ${i + 1}: {${k}} is not an ingredient key`); used.add(k) }
+    const found = [...text.matchAll(TOKEN_RE)]
+    const tokens = found.map((m) => m[1])
+    for (const [m, k, n, d] of found) {
+      if (!keys.has(k)) { errors.push(`step ${i + 1}: {${k}} is not an ingredient key`); continue }
+      used.add(k)
+      if (d && !(+n >= 1 && +n < +d && +d <= 12)) errors.push(`step ${i + 1}: ${m} is not a valid share: write {${k}:1/2}, {${k}:1/3}, {${k}:2/3} and so on`)
+      ;(uses.get(k) || uses.set(k, []).get(k)).push(d ? +n / +d : 1)
+    }
     if (VAGUE_RE.test(text) && tokens.length < 2) errors.push(`step ${i + 1}: do not say "masala" or "spices" alone, name each spice with its {key}`)
     // counted items read "3 onions", not "3 of onions": drop the "of" after a pcs token
-    steps.push({ title: t, text: text.replace(/\{([a-z][a-z0-9_]*)\}\s+of\s+/g, (m, k) => (pcsKeys.has(k) ? `{${k}} ` : m)) })
+    steps.push({ title: t, text: text.replace(/\{([a-z][a-z0-9_]*)((?::\d+\/\d+)?)\}\s+of\s+/g, (m, k, sh) => (pcsKeys.has(k) ? `{${k}${sh}} ` : m)) })
   })
+  // an ingredient added in several places: each place shows its own share, never the whole amount again
+  for (const [k, list] of uses) {
+    if (list.length < 2) continue
+    const total = list.reduce((a, b) => a + b, 0)
+    if (lenient && (list.includes(1) || total > 1.02)) { unsure.add(k); warnings.push(`{${k}} used ${list.length} times without shares: amount kept on the first only`); continue }
+    if (list.includes(1)) errors.push(`{${k}} appears ${list.length} times, so each place would show the whole amount: give every use its share, like {${k}:1/2} and {${k}:1/2}, adding up to the whole`)
+    else if (total > 1.02) errors.push(`the shares of {${k}} add up to more than the whole amount (${+total.toFixed(2)})`)
+  }
   for (const k of keys) if (!used.has(k)) warnings.push(`ingredient "${k}" is never used in a step`)
   const missed = actions.map((_, i) => i + 1).filter((n) => !covered.has(n))
   if (actions.length && missed.length) errors.push(`these source actions are not in any step: ${missed.slice(0, 20).join(', ')}${missed.length > 20 ? '...' : ''}. Every action must appear in a step`)
@@ -154,6 +178,16 @@ export function validateRecipe(raw) {
   const swatch_preferences = Array.isArray(raw.swatch_preferences) ? raw.swatch_preferences.filter((x) => SWATCHES.includes(x)).slice(0, 3) : []
 
   if (errors.length) return { errors, warnings, recipe: null }
+  if (unsure.size) {
+    const seen = new Set()
+    for (const st of steps) {
+      st.text = st.text.replace(new RegExp(TOKEN_RE.source + '(\\s+of\\b)?', 'g'), (m, k) => {
+        if (!unsure.has(k)) return m
+        if (!seen.has(k)) { seen.add(k); return m.replace(/:\d+\/\d+/, '') }
+        return 'some'
+      })
+    }
+  }
   return {
     errors, warnings,
     recipe: {

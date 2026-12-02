@@ -17,9 +17,9 @@ export function goodRaw(over = {}) {
       { key: 'oil', name: 'Sunflower oil', unit: 'ml', qty: 30, estimated: true, grams: 27.6, eaten_fraction: 1, food_query: 'oil sunflower' },
     ],
     steps: [
-      { title: 'Boil the eggs', text: 'Lower {egg} eggs into boiling water and boil for 9 minutes, then cool them in cold water and peel them without breaking the white.', covers: [1, 2] },
-      { title: 'Fry the onions', text: 'Heat {oil} of oil on medium heat and fry {onion} of onions for 8 minutes until golden brown, stirring so they do not catch.', covers: [3, 4] },
-      { title: 'Add the spices', text: 'Add {turmeric} of turmeric powder and {rcp} of red chilli powder and cook for 30 seconds until the raw smell goes.', covers: [5] },
+      { title: 'Boil the eggs', text: 'Lower {egg} eggs into boiling water and boil for 9 minutes. Cool them in cold water and peel them without breaking the white.', covers: [1, 2] },
+      { title: 'Fry the onions', text: 'Heat {oil} of oil on medium heat and fry {onion} of onions for 8 minutes. They are ready when golden brown; stir so they do not catch.', covers: [3, 4] },
+      { title: 'Add the spices', text: 'Add {turmeric} of turmeric powder and {rcp} of red chilli powder and cook for 30 seconds. Stop when the raw smell goes, before the powder burns.', covers: [5] },
     ],
     swatch_preferences: ['Turmeric', 'Chilli'], font_mood: 'rustic', ...over,
   }

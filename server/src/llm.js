@@ -98,6 +98,11 @@ export class GeminiProvider {
       const text = await res.text().catch(() => '')
       // never include the key or the raw body in what the phone sees
       console.error('gemini error', model, res.status, text.split(this.key).join('[key]').slice(0, 300))
+      // a YouTube video Google may not watch (private, age-restricted, members-only): no model can, and later won't help
+      const youtube = parts.some((p) => /youtu\.?be/.test(p?.file_data?.file_uri || ''))
+      if (res.status === 403 && youtube && /PERMISSION_DENIED|does not have permission/.test(text)) {
+        throw new HttpError(422, 'video_unavailable', 'YouTube doesn’t let apps watch this video (it may be private, age-restricted or members-only). Try another link, or paste the recipe as a note.')
+      }
       const err = new HttpError(502, 'llm_error', 'The recipe reader had a problem. Try again later.')
       err.upstream = res.status
       throw err

@@ -21,7 +21,7 @@ export function createPipeline({ store, provider, config, fetchPage = realFetchP
     for (let round = 0; round < 2 && v.errors.length && !v.notRecipe; round++) {
       const history = [{ role: 'model', parts: [{ text: JSON.stringify(raw) }] }, { role: 'user', parts: [{ text: repairInstruction(v.errors) }] }]
       raw = await provider.generate({ system, parts, history })
-      v = validateRecipe(raw)
+      v = validateRecipe(raw, { lenient: round === 1 }) // last round: split a repeated ingredient equally rather than fail
     }
     if (v.notRecipe) throw new HttpError(422, 'not_a_recipe', 'I could not find a recipe in that.')
     if (v.errors.length) {

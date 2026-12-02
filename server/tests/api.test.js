@@ -373,3 +373,13 @@ test('a read that fails with a request id answers the error and never brings the
   process.off('unhandledRejection', onUnhandled)
   await t.close()
 })
+
+test('a YouTube video Google may not watch says so plainly and is not retried on every model', async () => {
+  let calls = 0
+  const fetchImpl = async () => { calls++; return { status: 403, ok: false, text: async () => '{"error":{"code":403,"message":"The caller does not have permission","status":"PERMISSION_DENIED"}}', json: async () => ({}) } }
+  const g = new GeminiProvider({ key: 'K', models: ['a', 'b', 'c'], fetchImpl, retryDelayMs: 1 })
+  await assert.rejects(g.generate({ system: 's', parts: [{ file_data: { file_uri: 'https://www.youtube.com/watch?v=abc' } }, { text: 'x' }] }), (e) => e.code === 'video_unavailable' && e.status === 422)
+  assert.equal(calls, 1)
+  // the same 403 on a typed note is not about a video: stays the generic error
+  await assert.rejects(g.generate({ system: 's', parts: [{ text: 'note' }] }), (e) => e.code === 'llm_error')
+})
