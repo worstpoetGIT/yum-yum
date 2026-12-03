@@ -208,6 +208,11 @@ function loadingSteps(kind) {
   if (kind === 'video') return
   loadingSteps.t = setInterval(() => { if (i < els.length - 1) { els[i].classList.add('done'); i++; els[i].classList.add('on') } }, kind === 'note' ? 5000 : 12000)
 }
+// the cooker's whistle follows the steps: 1 gentle, up to 4 (the last step) hissing hard, however many steps there are
+new MutationObserver(() => {
+  const els = $$('#stepsBox .stp'), on = els.filter((x) => x.classList.contains('on')).length
+  $('#cooker').dataset.lvl = els.length > 1 ? String(Math.max(1, Math.round(1 + (on - 1) * 3 / (els.length - 1)))) : '1'
+}).observe($('#stepsBox'), { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
 const ERR_TITLE = { language_not_supported: 'Language not detected', needs_caption: 'Instagram needs the caption', reel_no_recipe: 'No recipe in this reel', instagram_private: 'Can’t open that reel', instagram_unreachable: 'Instagram didn’t answer', daily_limit: 'That’s today’s recipes', busy_today: 'Busy today', busy: 'Busy right now', youtube_clip: 'Clips can’t be read', offline: 'No connection', not_a_recipe: 'No recipe found', note_not_english: 'English only, for now' }
 function showError(e) {
   clearInterval(loadingSteps.t)

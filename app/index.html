@@ -121,7 +121,30 @@
 
 <!-- ================= LOADING ================= -->
 <section class="screen load" id="loading">
-  <svg class="pot d" viewBox="0 0 64 64"><use href="#sk-i-pot"/></svg>
+  <!-- a pressure cooker whose whistle builds up step by step (data-lvl 1-4, set in main.js; style.css animates it) -->
+  <svg class="cooker" id="cooker" data-lvl="1" viewBox="0 0 90 92" aria-hidden="true">
+    <g fill="none" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <g class="steam">
+        <path class="puff a" d="M38 17C35 13 40 10 37 6C35 3 38 1 38 1"/>
+        <path class="puff b" d="M41 17C44 13 39 10 42 6C44 3 41 1 41 1"/>
+        <path class="puff c side" d="M35 20C30 18 28 13 23 12"/>
+        <path class="puff d side" d="M44 20C49 18 51 13 56 12"/>
+      </g>
+      <g class="body">
+        <path d="M15 46H65V78Q65 89 54 89H26Q15 89 15 78Z" fill="var(--paper)"/>
+        <path d="M18 53H62M18 82H62" opacity=".3"/>
+        <path d="M15 56H9Q6 56 6 59.5Q6 63 9 63H15" fill="var(--ink)"/>
+        <path d="M65 58H84Q87 58 87 61.5Q87 65 84 65H65" fill="var(--ink)"/>
+        <path d="M13 46Q14 36 40 35Q66 36 67 46Z" fill="var(--paper)"/>
+        <path d="M62 40H81Q84 40 84 43Q84 46 81 46H65" fill="var(--ink)"/>
+        <path d="M37.5 35V29H42.5V35" fill="var(--paper)"/>
+      </g>
+      <g class="whistle">
+        <path d="M34 29Q34 21 40 21Q46 21 46 29Z" fill="var(--ink)"/>
+        <circle cx="40" cy="19" r="2" fill="var(--ink)"/>
+      </g>
+    </g>
+  </svg>
   <div class="steps" id="stepsBox"></div>
 </section>
 
