@@ -6,7 +6,7 @@ import { Store } from './store.js'
 
 const config = loadConfig()
 const store = new Store(config.dbPath)
-const provider = new GeminiProvider({ key: config.geminiKey, models: config.geminiModels, timeoutMs: config.llmTimeoutMs })
+const provider = new GeminiProvider({ key: config.geminiKey, models: config.geminiModels, timeoutMs: config.llmTimeoutMs, store })
 const mailer = createMailer(config)
 const app = await buildApp({ config, store, provider, mailer, logger: { level: 'info', redact: ['req.headers.authorization'] } })
 if (!config.codeSecretFromEnv) app.log.warn('CODE_SECRET is not set: sign-in codes stop working after every restart')

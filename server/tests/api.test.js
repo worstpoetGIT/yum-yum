@@ -506,3 +506,22 @@ test('a model out of its daily quota is skipped at once, and on later reads unti
   await assert.rejects(all.generate({ system: 's', parts: [] }), (e) => e.code === 'busy' && /today’s free recipe reading/.test(e.message))
   await assert.rejects(all.generate({ system: 's', parts: [] }), (e) => e.code === 'busy' && /today’s free recipe reading/.test(e.message))
 })
+
+test('used-up models are remembered across a restart (kept in the database)', async () => {
+  const { Store } = await import('../src/store.js')
+  const store = new Store(':memory:')
+  const clock = Date.UTC(2026, 11, 3, 12)
+  const seen = []
+  const fetchImpl = async (url) => {
+    const m = url.match(/models\/([^:]+):/)[1]; seen.push(m)
+    if (m === 'a') return { status: 429, ok: false, text: async () => 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }
+    return { status: 200, ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '{}' }] } }] }) }
+  }
+  await new GeminiProvider({ key: 'K', models: ['a', 'b'], fetchImpl, retryDelayMs: 0, now: () => clock, store }).generate({ system: 's', parts: [] })
+  // "restart": a brand-new provider on the same database skips a straight away
+  await new GeminiProvider({ key: 'K', models: ['a', 'b'], fetchImpl, retryDelayMs: 0, now: () => clock, store }).generate({ system: 's', parts: [] })
+  assert.deepEqual(seen, ['a', 'b', 'b'])
+  // after the reset it is forgotten
+  assert.equal(store.spentModels(Date.UTC(2026, 11, 4, 8, 1)).size, 0)
+  store.close()
+})

@@ -17,10 +17,11 @@ export function nextQuotaReset(now) {
 }
 
 export class GeminiProvider {
-  constructor({ key, models, model, timeoutMs = 120000, fetchImpl = fetch, retryDelayMs = 3000, now = () => Date.now() }) {
+  constructor({ key, models, model, timeoutMs = 120000, fetchImpl = fetch, retryDelayMs = 3000, now = () => Date.now(), store = null }) {
     this.retryDelayMs = retryDelayMs
     this.now = now
-    this.spent = new Map() // model -> time its daily free allowance comes back
+    this.store = store // remembers used-up models across restarts (the database), when given
+    this.spent = store ? store.spentModels(now()) : new Map() // model -> time its daily free allowance comes back
     this.key = key
     this.models = models || [model]
     this.timeoutMs = timeoutMs
@@ -41,7 +42,7 @@ export class GeminiProvider {
           // overloaded / slow / retired / out of quota on this model: retry or try the next one. Anything else is final.
           if (!(e instanceof HttpError) || !['busy', 'timeout', 'llm_unreachable', 'llm_error'].includes(e.code)) throw e
           // used up for today: skip this model on every read until Google's daily reset
-          if (e.quota === 'day') this.spent.set(model, nextQuotaReset(this.now()))
+          if (e.quota === 'day') { const until = nextQuotaReset(this.now()); this.spent.set(model, until); this.store?.markModelSpent(model, until) }
           if (e.quota || e.upstream !== 503 || attempt === 1) break
           await new Promise((r) => setTimeout(r, this.retryDelayMs))
         }

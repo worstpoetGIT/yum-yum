@@ -14,6 +14,8 @@ export class Store {
       CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, recipe TEXT NOT NULL, created_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS usage (device TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (device, day));
       CREATE TABLE IF NOT EXISTS global_usage (day TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0);
+      -- Gemini models out of their free daily allowance, and when it comes back (kept across restarts)
+      CREATE TABLE IF NOT EXISTS model_quota (model TEXT PRIMARY KEY, until INTEGER NOT NULL);
     `)
     this.db.exec('PRAGMA foreign_keys = ON')
     this.db.exec(`
@@ -78,5 +80,10 @@ export class Store {
   remaining(device, deviceLimit, d = day()) {
     return Math.max(0, deviceLimit - (this.db.prepare('SELECT n FROM usage WHERE device = ? AND day = ?').get(device, d)?.n ?? 0))
   }
+  spentModels(now = Date.now()) {
+    this.db.prepare('DELETE FROM model_quota WHERE until <= ?').run(now)
+    return new Map(this.db.prepare('SELECT model, until FROM model_quota').all().map((r) => [r.model, r.until]))
+  }
+  markModelSpent(model, until) { this.db.prepare('INSERT OR REPLACE INTO model_quota (model, until) VALUES (?, ?)').run(model, until) }
   close() { this.db.close() }
 }
