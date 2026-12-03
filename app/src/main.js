@@ -194,6 +194,22 @@ async function renderSaved() {
 }
 $('#search').oninput = () => renderSaved()
 
+// ---------- a link shared to the app: yumyum://share?u=<what was shared> (a link, or text with a link in it)
+let lastShared = ''
+function openShared(url) {
+  let u = ''
+  try { const x = new URL(url); if (x.protocol !== 'yumyum:') return; u = x.searchParams.get('u') || '' } catch { return }
+  const link = u.match(/https?:\/\/[^\s"'<>]+/i)?.[0]
+  if (!link || link === lastShared) return // the same share arrives twice when the app starts from it
+  lastShared = link
+  getToken().then((t) => {
+    if (!t) return toast('Sign in first, then share the link again')
+    if (['loading'].includes($('.screen.on')?.id)) return toast('Already reading a recipe')
+    $('#url').value = link
+    stack = ['home']; pending = { kind: 'link', url: link }; readRecipe()
+  })
+}
+
 // ---------- reading a link or a note
 let pending = null // { kind:'link'|'note', url?, text?, makes? }
 const usedSwatches = async () => (await data.recipes()).map((i) => i.data.swatch).filter(Boolean)
@@ -731,6 +747,8 @@ async function boot() {
     const { App } = await import('@capacitor/app')
     App.addListener('appStateChange', ({ isActive }) => { if (isActive) { StatusBar.hide().catch(() => {}); syncSoon(300) } })
     App.addListener('backButton', () => { if (stack.length > 1) back(); else App.minimizeApp() })
+    // shared to Yum Yum from YouTube, Instagram or a browser (Android share sheet / iPhone share extension)
+    App.addListener('appUrlOpen', ({ url }) => openShared(url))
     // keyboard over the page (capacitor.config: resize none): the page stays full screen, screens just end above it
     const { Keyboard } = await import('@capacitor/keyboard')
     const root = document.documentElement
@@ -746,6 +764,8 @@ async function boot() {
   await splash
   applyTheme()
   if (isIn) await startSignedIn()
+  // opened from the share sheet: start that read now that the app is ready
+  if (Capacitor.isNativePlatform()) (await import('@capacitor/app')).App.getLaunchUrl().then((r) => r?.url && openShared(r.url)).catch(() => {})
   setInterval(() => { if (!document.hidden) syncSoon(0) }, 60000)
 }
 boot()
