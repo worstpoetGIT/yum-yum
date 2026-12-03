@@ -147,11 +147,11 @@ details.danger{margin-top:14px}details.danger summary{color:var(--danger);cursor
 
 /* loading */
 .load{align-items:center;justify-content:center;padding:30px;gap:26px}
-/* the pressure cooker stays still; only its whistle moves, from a gentle rock (step 1) to a hissing rattle (last step) */
-.cooker{width:180px;height:184px;filter:url(#rough);overflow:visible;--jig:1.6s;--amp:4deg;--puff:2.6s;--po:.35}
-.cooker[data-lvl="2"]{--jig:.9s;--amp:7deg;--puff:1.8s;--po:.5}
-.cooker[data-lvl="3"]{--jig:.42s;--amp:10deg;--puff:1.1s;--po:.7}
-.cooker[data-lvl="4"]{--jig:.18s;--amp:13deg;--puff:.65s;--po:.9}
+/* the pressure cooker: the whistle and the whole cooker shake together, from a gentle tremble (step 1) to a hissing rattle (last step) */
+.cooker{width:180px;height:184px;filter:url(#rough);overflow:visible;--jig:1.6s;--amp:4deg;--puff:2.6s;--po:.35;--sh:.6px;animation:shake var(--jig) linear infinite}
+.cooker[data-lvl="2"]{--jig:.9s;--amp:7deg;--puff:1.8s;--po:.5;--sh:1.1px}
+.cooker[data-lvl="3"]{--jig:.42s;--amp:10deg;--puff:1.1s;--po:.7;--sh:1.7px}
+.cooker[data-lvl="4"]{--jig:.18s;--amp:13deg;--puff:.65s;--po:.9;--sh:2.5px}
 .cooker .whistle{transform-box:fill-box;transform-origin:50% 100%;animation:jig var(--jig) ease-in-out infinite}
 .cooker[data-lvl="4"] .whistle{animation:jig var(--jig) ease-in-out infinite,hop .2s ease-in-out infinite}
 .cooker .puff{opacity:0;transform-box:fill-box;transform-origin:50% 100%;animation:puff var(--puff) ease-out infinite}
@@ -160,6 +160,7 @@ details.danger{margin-top:14px}details.danger summary{color:var(--danger);cursor
 .cooker[data-lvl="3"] .side,.cooker[data-lvl="4"] .side{display:inline}
 @keyframes jig{0%,100%{transform:rotate(0)}25%{transform:rotate(calc(var(--amp) * -1))}75%{transform:rotate(var(--amp))}}
 @keyframes hop{0%,100%{translate:0 0}50%{translate:0 -1.5px}}
+@keyframes shake{0%,100%{transform:translate(0,0)}25%{transform:translate(calc(var(--sh) * -1),calc(var(--sh) * .5))}50%{transform:translate(calc(var(--sh) * .7),calc(var(--sh) * -.6))}75%{transform:translate(calc(var(--sh) * -.5),calc(var(--sh) * -.3))}}
 @keyframes puff{0%{opacity:0;transform:translateY(5px) scale(.6)}30%{opacity:var(--po)}100%{opacity:0;transform:translateY(-12px) scale(1.35)}}
 .steps{display:flex;flex-direction:column;gap:12px;width:100%;max-width:300px}
 .stp{display:flex;gap:12px;align-items:center;font-size:18px;opacity:.3;transition:opacity .3s}
