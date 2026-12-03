@@ -202,7 +202,7 @@ details.danger{margin-top:14px}details.danger summary{color:var(--danger);cursor
 .btn-add svg{width:16px;height:16px}
 /* the ingredient ring: small upright cards standing round a flat ring seen from above (the Endurance). The side cards
    face you, the near and far ones are edge-on, the middle is open. Swipe to spin it; tap a card to lift it out. */
-.ring{position:relative;height:258px;margin:6px -22px 0;touch-action:pan-y;user-select:none;-webkit-user-select:none;perspective:1150px;perspective-origin:50% 20%;overflow:hidden;contain:paint;--skp:var(--paper)}
+.ring{position:relative;height:258px;margin:6px -22px 0;touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;perspective:1150px;perspective-origin:50% 20%;overflow:hidden;contain:paint;--skp:var(--paper)}
 .ring .wheel{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}
 .ing{position:absolute;left:-33px;top:-44px;width:66px;height:88px;transform-style:preserve-3d;cursor:pointer}
 .ing .face{position:absolute;inset:0;border:1.1px solid var(--line);border-radius:10px;background:var(--paper);backface-visibility:hidden;-webkit-backface-visibility:hidden;

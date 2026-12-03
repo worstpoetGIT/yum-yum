@@ -515,8 +515,8 @@ const ring = (() => {
       const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y
       if (!drag.axis) {
         if (Math.hypot(dx, dy) < 7) return
-        drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
-        if (drag.axis === 'x') { e.setPointerCapture(ev.pointerId); cancelAnimationFrame(raf); vel = 0 } else { drag = null; return }
+        drag.axis = 'x' // any drag that starts on the wheel spins it; the page never scrolls from here
+        e.setPointerCapture(ev.pointerId); cancelAnimationFrame(raf); vel = 0
       }
       moved = true
       const now = performance.now(), dA = (ev.clientX - drag.last) / ((e.clientWidth || 360) * 0.42)
@@ -528,6 +528,8 @@ const ring = (() => {
       drag = null; idleAt = performance.now() + 2500; loop()
     }
     e.addEventListener('pointerup', end); e.addEventListener('pointercancel', end)
+    // the wheel owns every touch that starts on it (iOS still scrolls the page from touch-action:none areas otherwise)
+    e.addEventListener('touchmove', (ev) => { if (!ev.target.closest('#ingPop')) ev.preventDefault() }, { passive: false })
     e.addEventListener('click', (ev) => {
       if (moved) { moved = false; ev.stopPropagation(); ev.preventDefault(); return } // a swipe is not a tap
       const c = ev.target.closest('.ing')
