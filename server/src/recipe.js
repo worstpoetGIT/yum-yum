@@ -17,6 +17,11 @@ export const RESPONSE_SCHEMA = {
     someone_talks: { ...B, description: 'Video: true only if a human voice talks or narrates (background music, song lyrics, humming and sound effects do not count). Written text sources: true.' },
     language_code: { ...S, description: 'ISO 639-1 code of the language actually spoken or written in the source, e.g. te, hi, ta, kn, ml, en' },
     language_name: { ...S, description: 'English name of that language' },
+    dishes: {
+      type: 'ARRAY',
+      description: 'FIRST decide this: every separate dish the source teaches, in the order taught, each to become its own recipe. One entry for a single-dish source. The recipe below is for the first entry only.',
+      items: { type: 'OBJECT', properties: { title: S, start: { ...S, description: 'mm:ss where this dish starts in the video, or empty' }, end: { ...S, description: 'mm:ss where it ends, or empty' } }, required: ['title', 'start', 'end'] },
+    },
     title: { ...S, description: 'the video\'s own title word for word (a web page: its recipe heading; a note: its own words), keeping every word of the dish\'s name in order, e.g. "Dhaba Style Egg Curry" stays "Dhaba Style Egg Curry". In English letters. Remove only the channel name, emojis, hashtags, the word "recipe", language tags and repeats after "|". Never add, swap or invent words.' },
     base_servings: { ...N, description: 'how many people the quantities below feed' },
     servings_estimated: { ...B, description: 'true if the source never said how many it serves' },
@@ -68,13 +73,8 @@ export const RESPONSE_SCHEMA = {
     },
     swatch_preferences: { type: 'ARRAY', items: { ...S, enum: SWATCHES } },
     font_mood: { ...S, enum: FONT_MOODS },
-    other_dishes: {
-      type: 'ARRAY',
-      description: 'Only when the source teaches more than one separate dish: every dish AFTER the one written above, in order, each to become its own recipe. Empty for a single dish.',
-      items: { type: 'OBJECT', properties: { title: S, start: { ...S, description: 'mm:ss where this dish starts in the video, or empty' }, end: { ...S, description: 'mm:ss where it ends, or empty' } }, required: ['title', 'start', 'end'] },
-    },
   },
-  required: ['is_recipe', 'someone_talks', 'language_code', 'language_name', 'title', 'base_servings', 'servings_estimated', 'time_minutes', 'veg', 'category', 'cuisine', 'tags', 'picture', 'source_actions', 'ingredients', 'steps', 'swatch_preferences', 'font_mood', 'other_dishes'],
+  required: ['is_recipe', 'someone_talks', 'language_code', 'language_name', 'dishes', 'title', 'base_servings', 'servings_estimated', 'time_minutes', 'veg', 'category', 'cuisine', 'tags', 'picture', 'source_actions', 'ingredients', 'steps', 'swatch_preferences', 'font_mood'],
 }
 // the model writes fields in this order, so it lists every action BEFORE it writes the steps
 RESPONSE_SCHEMA.propertyOrdering = Object.keys(RESPONSE_SCHEMA.properties)
@@ -216,7 +216,8 @@ export function validateRecipe(raw, { lenient = false } = {}) {
   // the other dishes of a multi-dish source: each is read again on its own (pipeline.js)
   const MM = /^\d{1,3}:\d{2}$/
   const seenDish = new Set([title.toLowerCase()])
-  const other_dishes = (Array.isArray(raw.other_dishes) ? raw.other_dishes : [])
+  const listed = Array.isArray(raw.dishes) && raw.dishes.length ? raw.dishes.slice(1) : Array.isArray(raw.other_dishes) ? raw.other_dishes : []
+  const other_dishes = listed
     .map((d) => ({ title: str(d?.title).slice(0, 90), start: MM.test(str(d?.start)) ? str(d.start) : '', end: MM.test(str(d?.end)) ? str(d.end) : '' }))
     .filter((d) => d.title.length >= 2 && !seenDish.has(d.title.toLowerCase()) && seenDish.add(d.title.toLowerCase()))
     .slice(0, MAX_OTHER_DISHES)

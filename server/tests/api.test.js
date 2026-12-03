@@ -394,7 +394,7 @@ const multi = (args) => {
   if (only === 'Tomato Rice') return goodRaw({ title: 'Tomato Rice', language_code: 'kn', language_name: 'Kannada', swatch_preferences: ['Chilli'], other_dishes: [{ title: 'Should be ignored', start: '', end: '' }] })
   if (only === 'Coconut Rice') return goodRaw({ title: 'Coconut Rice', language_code: 'kn', language_name: 'Kannada', swatch_preferences: ['Chilli'] })
   if (only === 'Broken Dish') return { is_recipe: true, title: 'x' }
-  return goodRaw({ title: 'Lemon Rice', language_code: 'kn', language_name: 'Kannada', swatch_preferences: ['Chilli'], other_dishes: [
+  return goodRaw({ title: 'Lemon Rice', language_code: 'kn', language_name: 'Kannada', swatch_preferences: ['Chilli'], dishes: [{ title: 'Lemon Rice', start: '00:10', end: '03:09' },
     { title: 'Tomato Rice', start: '03:10', end: '06:40' }, { title: 'Coconut Rice', start: '06:41', end: '9:99x' }, { title: 'lemon rice', start: '', end: '' }] })
 }
 
