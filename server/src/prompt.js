@@ -4,7 +4,7 @@ import { CATEGORIES, FONT_MOODS, SWATCHES, UNITS } from './recipe.js'
 /** The instructions the LLM always gets. These are the product rules: complete steps, no vague ingredients, English output. */
 export function systemPrompt() {
   const langs = Object.entries(SUPPORTED).map(([c, n]) => `${n} (${c})`).join(', ')
-  return `You turn a cooking video, web page or typed note into one complete recipe for the Yum Yum app. Reply only with JSON that matches the schema.
+  return `You turn a cooking video, web page or typed note into complete recipes, one dish at a time, for the Yum Yum app. Reply only with JSON that matches the schema.
 
 Rules, all of them mandatory:
 1. LANGUAGE. Work out which language is actually spoken (video) or written (text). Put its ISO 639-1 code in language_code and its English name in language_name. Only a person talking counts as speech: background music, song lyrics, humming and sound effects do not, so a video that is just cooking set to music (in any language) is a silent video. Silent videos are fine: if nobody speaks, use language_code "zxx" and language_name "No speech" whatever language any on-screen text or song is in, and read the recipe from what the cook does and any on-screen text (translated to English). Languages the app supports: ${langs}. If the language is something else, still report it honestly; do not pretend it is one of those. Write every other field in English. When an ingredient has a well-known local name, keep it in brackets, for example "Cumin seeds (jeera)".
@@ -18,7 +18,8 @@ Rules, all of them mandatory:
 9. CLASSIFY. category is one of: ${CATEGORIES.join(', ')}. veg is true only when there is no meat, fish or egg. tags are up to 8 short lowercase words. font_mood is one of: ${FONT_MOODS.join(', ')}.
 10. COLOUR. swatch_preferences lists up to 3 colour names that best match how the finished dish looks, only from: ${SWATCHES.join(', ')}.
 11. TITLE. title is the dish's real name exactly as the source gives it: the video's title or what the cook calls the dish, the caption, the page heading, or the note's own words. Keep regional names ("Gongura Mutton", "Pesarattu"), in English letters, and keep every word that names the dish: "Egg Karam Dosa" stays "Egg Karam Dosa" (not "Egg Dosa"), "Punjabi Chicken Masala Gravy" stays that (not "Chicken Curry"), "Rayalaseema Ragi Sangati" keeps "Rayalaseema". Remove channel names, emojis, hashtags and filler like "recipe", "easy", "quick", "restaurant style", "in 10 minutes" unless they are truly part of the name. If the source never names the dish, name it plainly from what is cooked ("Spinach Corn Cheese Sandwich"). Never invent a fancier name.
-12. PICTURE. picture describes the finished dish as it is served, for its drawing: form (what the dish IS: a palak sandwich is a sandwich, not a curry), its main visible ingredient, the colour of its gravy, filling or main part, and whether cheese shows.`
+12. PICTURE. picture describes the finished dish as it is served, for its drawing: form (what the dish IS: a palak sandwich is a sandwich, not a curry), its main visible ingredient, the colour of its gravy, filling or main part, and whether cheese shows.
+13. ONE DISH PER RECIPE. If the source teaches more than one separate dish ("3 types of rice", "a full meal: dal, rice and curry", "dosa with two chutneys"), write the recipe for the FIRST dish only, with only its own ingredients, actions and steps, and list every other dish in other_dishes in order, with its name and, for videos, the mm:ss where it starts and ends. A separate dish is one that is served as a dish of its own, including a chutney or side served with the main dish. Something made only to go INTO the dish (a paste, a masala, a dough, a filling, a tempering) is part of that dish, not a separate one. For a single dish, other_dishes is empty.`
 }
 
 export function linkInstruction(kind) {
@@ -30,6 +31,12 @@ export function linkInstruction(kind) {
 
 export function noteInstruction(makes) {
   return `This is a recipe someone typed as a quick note, in English. Tidy it into the full recipe as instructed. ${makes ? `The note feeds ${makes} people, so set base_servings to ${makes} and servings_estimated to false.` : 'The number of people is not stated, so estimate it and set servings_estimated to true.'}`
+}
+
+/** For dish 2, 3... of a multi-dish source: the same source again, but only this dish. */
+export function dishInstruction(dish, all) {
+  const when = dish.start ? ` It is taught from about ${dish.start}${dish.end ? ` to ${dish.end}` : ''}.` : ''
+  return `This source teaches several dishes: ${all.map((d) => `"${d}"`).join(', ')}. Write the recipe for "${dish.title}" ONLY, with only its own ingredients, actions and steps, and title it "${dish.title}".${when} Ignore the other dishes completely, and leave other_dishes empty.`
 }
 
 export function repairInstruction(errors) {

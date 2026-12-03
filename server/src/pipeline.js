@@ -2,7 +2,7 @@ import { captionHasRecipe, fetchReelCaption, resolveReel } from './instagram.js'
 import { createHash } from 'node:crypto'
 import { HttpError } from './errors.js'
 import { isEnglishNote, supportedCode, SUPPORTED } from './languages.js'
-import { linkInstruction, noteInstruction, repairInstruction, systemPrompt } from './prompt.js'
+import { dishInstruction, linkInstruction, noteInstruction, repairInstruction, systemPrompt } from './prompt.js'
 import { computeNutrition, matchIngredients } from './nutrition.js'
 import { pickSwatch, validateRecipe } from './recipe.js'
 import { classifyUrl } from './urls.js'
@@ -28,7 +28,24 @@ export function createPipeline({ store, provider, config, fetchPage = realFetchP
       console.error('recipe rejected after repair:', v.errors.slice(0, 5))
       throw new HttpError(502, 'bad_recipe', 'I could not get a complete recipe from that. Try another link.')
     }
-    return v.recipe
+    return { recipe: v.recipe, others: v.other_dishes || [] }
+  }
+
+  /** Dish 2, 3... of a multi-dish source, each read on its own so it gets every step. Two at a time; a dish that
+   * fails is left out (the others are still worth having), and the failure is logged. */
+  async function extractOthers(parts, first, others) {
+    const all = [first.title, ...others.map((d) => d.title)]
+    const out = new Array(others.length).fill(null)
+    let next = 0
+    const worker = async () => {
+      while (next < others.length) {
+        const i = next++
+        try { out[i] = (await extract([...parts, { text: dishInstruction(others[i], all) }])).recipe }
+        catch (e) { console.error(`dish "${others[i].title}" left out:`, e.code || e.message) }
+      }
+    }
+    await Promise.all([worker(), worker()])
+    return out.filter(Boolean)
   }
 
   function checkLanguage(recipe) {
@@ -41,7 +58,12 @@ export function createPipeline({ store, provider, config, fetchPage = realFetchP
     return { ...recipe, language_code: code, language_name: SUPPORTED[code] }
   }
 
-  const present = (recipe, used, extra) => ({ recipe: { ...recipe, swatch: pickSwatch(recipe, used) }, ...extra })
+  /** recipe is the first dish (what older apps read); recipes has every dish, each with its own colour. */
+  const present = (list, used, extra) => {
+    const taken = [...used]
+    const recipes = list.map((r) => { const swatch = pickSwatch(r, taken); if (swatch) taken.push(swatch); return { ...r, swatch } })
+    return { recipe: recipes[0], recipes, ...extra }
+  }
 
   async function sourceParts({ info, caption }) {
     if (info.type === 'youtube') return { parts: [{ file_data: { file_uri: info.canonical } }, { text: linkInstruction('youtube') }], cacheKey: sha(info.canonical) }
@@ -67,10 +89,11 @@ export function createPipeline({ store, provider, config, fetchPage = realFetchP
     return { parts: [{ text: `${linkInstruction('web')}\n\nPage title: ${page.title}${structured}\n\nPage text:\n${page.text.slice(0, 14000)}` }], cacheKey: sha(info.canonical) }
   }
 
-  /** Shared by link and note: quota, LLM, language, cache. Returns the recipe and whether it came from the cache. */
+  /** Shared by link, video and note: quota, LLM, language, cache. Returns every dish's recipe (usually one) and
+   * whether it came from the cache. A multi-dish source costs one recipe from the daily limit, like any other read. */
   async function run({ device, parts, cacheKey, forceEnglish }) {
     const cached = cacheKey && store.getCache(cacheKey, config.cacheDays)
-    if (cached) return { recipe: cached, cached: true }
+    if (cached) return { recipes: Array.isArray(cached.recipes) ? cached.recipes : [cached], cached: true }
     const slot = store.reserve(device, config.deviceDailyLimit, config.globalDailyLimit)
     if (!slot.ok) {
       throw new HttpError(429, slot.reason === 'global' ? 'busy_today' : 'daily_limit',
@@ -78,12 +101,18 @@ export function createPipeline({ store, provider, config, fetchPage = realFetchP
         { remaining: slot.remaining })
     }
     try {
-      let recipe = await extract(parts)
-      recipe = forceEnglish ? { ...recipe, language_code: 'en', language_name: 'English' } : checkLanguage(recipe)
-      // nutrition from the USDA database: the model only picks which food each ingredient is
-      recipe = { ...recipe, nutrition: computeNutrition(recipe, await matchIngredients(provider, recipe)) }
-      if (cacheKey) store.putCache(cacheKey, recipe)
-      return { recipe, cached: false }
+      const { recipe: first, others } = await extract(parts)
+      const lang = forceEnglish ? { language_code: 'en', language_name: 'English' } : checkLanguage(first)
+      const raw = [first, ...(others.length ? await extractOthers(parts, first, others) : [])]
+      const recipes = []
+      for (const r of raw) {
+        // one source, one language: the first dish decides it for all of them
+        const recipe = { ...r, someone_talks: first.someone_talks, language_code: lang.language_code, language_name: lang.language_name }
+        // nutrition from the USDA database: the model only picks which food each ingredient is
+        recipes.push({ ...recipe, nutrition: computeNutrition(recipe, await matchIngredients(provider, recipe)) })
+      }
+      if (cacheKey) store.putCache(cacheKey, recipes.length > 1 ? { recipes } : recipes[0])
+      return { recipes, cached: false }
     } catch (e) {
       // nothing useful came back and nobody was charged by the LLM for a bad answer: give the slot back for our own errors only
       if (e instanceof HttpError && ['not_configured', 'timeout', 'llm_unreachable', 'busy', 'llm_error', 'llm_empty', 'llm_bad_output'].includes(e.code)) store.refund(device)
@@ -96,7 +125,7 @@ export function createPipeline({ store, provider, config, fetchPage = realFetchP
       const info = classifyUrl(url)
       const { parts, cacheKey } = await sourceParts({ info, caption })
       const out = await run({ device, parts, cacheKey })
-      return present(out.recipe, used, { cached: out.cached, source: info.type, remaining: store.remaining(device, config.deviceDailyLimit) })
+      return present(out.recipes, used, { cached: out.cached, source: info.type, remaining: store.remaining(device, config.deviceDailyLimit) })
     },
     /** A video the person chose (a saved reel or a screen recording), already on disk; hash = sha256 of its bytes. */
     async fromVideo({ path, size, mimeType, hash, device, used = [] }) {
@@ -116,7 +145,7 @@ export function createPipeline({ store, provider, config, fetchPage = realFetchP
         }
         const parts = file ? [{ file_data: { mime_type: file.mimeType, file_uri: file.uri } }, { text: linkInstruction('video') }] : []
         const out = await run({ device, parts, cacheKey })
-        return present(out.recipe, used, { cached: out.cached, source: 'video', remaining: store.remaining(device, config.deviceDailyLimit) })
+        return present(out.recipes, used, { cached: out.cached, source: 'video', remaining: store.remaining(device, config.deviceDailyLimit) })
       } finally {
         if (file) provider.deleteFile(file.name) // gone from Google's side as soon as it has been read
       }
@@ -128,7 +157,7 @@ export function createPipeline({ store, provider, config, fetchPage = realFetchP
       if (!isEnglishNote(t)) throw new HttpError(422, 'note_not_english', 'Please write the note in English.')
       const parts = [{ text: `${noteInstruction(makes)}\n\nNote:\n${t}` }]
       const out = await run({ device, parts, cacheKey: null, forceEnglish: true })
-      return present(out.recipe, used, { cached: false, source: 'note', remaining: store.remaining(device, config.deviceDailyLimit) })
+      return present(out.recipes, used, { cached: false, source: 'note', remaining: store.remaining(device, config.deviceDailyLimit) })
     },
   }
 }

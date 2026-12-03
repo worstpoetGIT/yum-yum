@@ -16,6 +16,8 @@ export function classifyUrl(input) {
     let id = null
     if (host === 'youtu.be') id = u.pathname.slice(1).split('/')[0]
     else if (u.pathname === '/watch') id = u.searchParams.get('v')
+    // a clip link names only the clip, never the video, and Google's reader can't open clip pages (tested 2026-12-03)
+    else if (u.pathname.startsWith('/clip/')) throw new HttpError(422, 'youtube_clip', 'YouTube clips can’t be read, only whole videos. Open the clip, tap the video’s title under it, and share that video instead.')
     else {
       const m = u.pathname.match(/^\/(shorts|embed|live)\/([^/]+)/)
       if (m) id = m[2]

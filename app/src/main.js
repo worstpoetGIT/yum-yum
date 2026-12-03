@@ -208,7 +208,7 @@ function loadingSteps(kind) {
   if (kind === 'video') return
   loadingSteps.t = setInterval(() => { if (i < els.length - 1) { els[i].classList.add('done'); i++; els[i].classList.add('on') } }, kind === 'note' ? 5000 : 12000)
 }
-const ERR_TITLE = { language_not_supported: 'Language not detected', needs_caption: 'Instagram needs the caption', reel_no_recipe: 'No recipe in this reel', instagram_private: 'Can’t open that reel', instagram_unreachable: 'Instagram didn’t answer', daily_limit: 'That’s today’s recipes', busy_today: 'Busy today', offline: 'No connection', not_a_recipe: 'No recipe found', note_not_english: 'English only, for now' }
+const ERR_TITLE = { language_not_supported: 'Language not detected', needs_caption: 'Instagram needs the caption', reel_no_recipe: 'No recipe in this reel', instagram_private: 'Can’t open that reel', instagram_unreachable: 'Instagram didn’t answer', daily_limit: 'That’s today’s recipes', busy_today: 'Busy today', busy: 'Busy right now', youtube_clip: 'Clips can’t be read', offline: 'No connection', not_a_recipe: 'No recipe found', note_not_english: 'English only, for now' }
 function showError(e) {
   clearInterval(loadingSteps.t)
   $('#errTitle').textContent = ERR_TITLE[e.code] || 'Something went wrong'
@@ -232,11 +232,13 @@ let away = false
 document.addEventListener('visibilitychange', () => { if (document.hidden) away = true })
 const visible = () => document.hidden ? new Promise((r) => { const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); r() } }; document.addEventListener('visibilitychange', f) }) : Promise.resolve()
 const rid = () => (crypto.randomUUID ? crypto.randomUUID() : 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12))
+// a video with several dishes reads each one in turn: that can take several minutes
+const READ_MS = 900000
 async function sendRead(extra, used) {
   return pending.kind === 'video' ? sendVideo(pending.file, used)
     : pending.kind === 'note'
-    ? api('/v1/recipe/note', { method: 'POST', body: { text: pending.text, makes: pending.makes, used, rid: pending.rid } })
-    : api('/v1/recipe/link', { method: 'POST', body: { url: pending.url, used, rid: pending.rid, ...extra } })
+    ? api('/v1/recipe/note', { method: 'POST', body: { text: pending.text, makes: pending.makes, used, rid: pending.rid }, timeoutMs: READ_MS })
+    : api('/v1/recipe/link', { method: 'POST', body: { url: pending.url, used, rid: pending.rid, ...extra }, timeoutMs: READ_MS })
 }
 async function readSurvivingLock(extra, used, resuming = false) {
   away = document.hidden
@@ -249,7 +251,7 @@ async function readSurvivingLock(extra, used, resuming = false) {
     await visible()
     await new Promise((r) => setTimeout(r, 600)) // the network comes back a moment after unlocking
     away = false
-    try { return await api(`/v1/recipe/job/${pending.rid}`) } catch (e) {
+    try { return await api(`/v1/recipe/job/${pending.rid}`, { timeoutMs: READ_MS }) } catch (e) {
       if (e.code === 'offline' && (away || document.hidden) && tries < 5) continue // locked again: wait again
       if (e.code === 'offline' && tries < 2) continue
       if (e.code !== 'no_job' && e.code !== 'offline') throw e // a real answer (no recipe, daily limit...)
@@ -283,11 +285,19 @@ async function readRecipe(extra = {}, resuming = false) {
     forgetRead()
     clearInterval(loadingSteps.t)
     if (data.me?.quota) data.me.quota.remaining = r.remaining
-    const entry = { recipe: r.recipe, swatch: r.recipe.swatch, source: r.source, source_url: pending.kind === 'link' ? pending.url : null, stomachs: r.recipe.base_servings, overrides: {} }
+    const toEntry = (x) => ({ recipe: x, swatch: x.swatch, source: r.source, source_url: pending.kind === 'link' ? pending.url : null, stomachs: x.base_servings, overrides: {} })
+    const list = Array.isArray(r.recipes) && r.recipes.length ? r.recipes : [r.recipe]
     // done with what it was read from: the next note or link starts empty
     if (pending.kind === 'note') { $('#noteText').value = ''; $('#noteServ').value = 4; growNote() }
     if (pending.kind === 'link') $('#url').value = ''
-    openStomach({ entry, item: null })
+    if (list.length === 1) return openStomach({ entry: toEntry(list[0]), item: null })
+    // a video that teaches several dishes: each one is its own recipe, all saved now (last first, so the list shows
+    // them in the video's order), and the first one opens
+    let first = null
+    for (let i = list.length - 1; i >= 0; i--) first = await data.saveRecipe(toEntry(list[i]))
+    haptic('success'); renderHome()
+    openStomach({ entry: structuredClone(first.data), item: first })
+    toast(`${list.length} dishes in this one: all saved`)
   } catch (e) { forgetRead(); showError(e) }
 }
 $('#pasteBtn').onclick = async () => {

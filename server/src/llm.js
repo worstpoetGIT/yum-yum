@@ -34,6 +34,8 @@ export class GeminiProvider {
         }
       }
     }
+    // every model said "high demand": that is Google being busy, not a broken recipe, so say so plainly
+    if (last?.upstream === 503) throw new HttpError(503, 'busy', 'Google’s recipe reader is overloaded right now. Try again in a few minutes; this didn’t use up a recipe.')
     throw last
   }
 

@@ -68,8 +68,13 @@ export const RESPONSE_SCHEMA = {
     },
     swatch_preferences: { type: 'ARRAY', items: { ...S, enum: SWATCHES } },
     font_mood: { ...S, enum: FONT_MOODS },
+    other_dishes: {
+      type: 'ARRAY',
+      description: 'Only when the source teaches more than one separate dish: every dish AFTER the one written above, in order, each to become its own recipe. Empty for a single dish.',
+      items: { type: 'OBJECT', properties: { title: S, start: { ...S, description: 'mm:ss where this dish starts in the video, or empty' }, end: { ...S, description: 'mm:ss where it ends, or empty' } }, required: ['title', 'start', 'end'] },
+    },
   },
-  required: ['is_recipe', 'someone_talks', 'language_code', 'language_name', 'title', 'base_servings', 'servings_estimated', 'time_minutes', 'veg', 'category', 'cuisine', 'tags', 'picture', 'source_actions', 'ingredients', 'steps', 'swatch_preferences', 'font_mood'],
+  required: ['is_recipe', 'someone_talks', 'language_code', 'language_name', 'title', 'base_servings', 'servings_estimated', 'time_minutes', 'veg', 'category', 'cuisine', 'tags', 'picture', 'source_actions', 'ingredients', 'steps', 'swatch_preferences', 'font_mood', 'other_dishes'],
 }
 // the model writes fields in this order, so it lists every action BEFORE it writes the steps
 RESPONSE_SCHEMA.propertyOrdering = Object.keys(RESPONSE_SCHEMA.properties)
@@ -84,10 +89,26 @@ const VAGUE_NAME_RE = /^(spices|masala|spice mix|mixed spices|seasoning)$|\bwhol
 const MAX_STEP_WORDS = 120
 const MAX_ACTIONS_PER_STEP = 3 // the aim (prompt rule 3); 4 quick additions (a tempering) are still fine
 const HARD_ACTIONS_PER_STEP = 4 // more than this means separate stages were merged (Boss: never summarise): sent back for repair
+export const MAX_OTHER_DISHES = 5 // a "10 breakfasts" video gives its first 6 dishes
 const MIN_SENTENCES = 2 // prompt rule 6: 2 to 5 sentences (heat, time, how it looks when ready, a mistake to avoid)
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN)
 const str = (v) => (typeof v === 'string' ? v.trim() : '')
+
+// The token is only the amount, so the ingredient's name must follow it ("Heat {oil} in a pan" would show
+// "Heat 1.5 tbsp in a pan"). When the next few words don't name it, put the plain name in: "{oil} of oil".
+const stem = (w) => w.toLowerCase().replace(/[^a-z]/g, '').slice(0, 4)
+const plain = (name) => name.split('(')[0].split(',')[0].trim().toLowerCase()
+function nameAfterTokens(text, byKey) {
+  return text.replace(/\{([a-z][a-z0-9_]*)((?::\d+\/\d+)?)\}(?!\s+of\s+\{)/g, (m, k, sh, at) => {
+    const g = byKey.get(k)
+    if (!g) return m
+    const words = new Set(g.name.split(/[^A-Za-z]+/).map(stem).filter((w) => w.length >= 3))
+    const after = text.slice(at + m.length).split(/[.;:!?]/)[0].split(/\s+/).filter(Boolean).slice(0, 5)
+    if (after.some((w) => words.has(stem(w)))) return m
+    return g.unit === 'pcs' ? `${m} ${plain(g.name)}` : `${m} of ${plain(g.name)}`
+  })
+}
 
 /** Check an LLM answer and return a cleaned recipe. `errors` must be empty to accept it; `warnings` are informational. */
 export function validateRecipe(raw, { lenient = false } = {}) {
@@ -124,6 +145,7 @@ export function validateRecipe(raw, { lenient = false } = {}) {
       grams: Math.round(grams * 10) / 10, eaten_fraction: eaten, food_query: str(g?.food_query).slice(0, 80) })
   })
 
+  const byKey = new Map(ingredients.map((g) => [g.key, g]))
   const pcsKeys = new Set(ingredients.filter((g) => g.unit === 'pcs').map((g) => g.key))
   const actions = Array.isArray(raw.source_actions) ? raw.source_actions : []
   if (!actions.length) errors.push('source_actions must list every action the cook performs')
@@ -159,7 +181,8 @@ export function validateRecipe(raw, { lenient = false } = {}) {
     }
     if (VAGUE_RE.test(text) && tokens.length < 2) errors.push(`step ${i + 1}: do not say "masala" or "spices" alone, name each spice with its {key}`)
     // counted items read "3 onions", not "3 of onions": drop the "of" after a pcs token
-    steps.push({ title: t, text: text.replace(/\{([a-z][a-z0-9_]*)((?::\d+\/\d+)?)\}\s+of\s+/g, (m, k, sh) => (pcsKeys.has(k) ? `{${k}${sh}} ` : m)) })
+    const named = text.replace(/\{([a-z][a-z0-9_]*)((?::\d+\/\d+)?)\}\s+of\s+/g, (m, k, sh) => (pcsKeys.has(k) ? `{${k}${sh}} ` : m))
+    steps.push({ title: t, text: nameAfterTokens(named, byKey) })
   })
   // an ingredient added in several places: each place shows its own share, never the whole amount again
   for (const [k, list] of uses) {
@@ -188,8 +211,15 @@ export function validateRecipe(raw, { lenient = false } = {}) {
       })
     }
   }
+  // the other dishes of a multi-dish source: each is read again on its own (pipeline.js)
+  const MM = /^\d{1,3}:\d{2}$/
+  const seenDish = new Set([title.toLowerCase()])
+  const other_dishes = (Array.isArray(raw.other_dishes) ? raw.other_dishes : [])
+    .map((d) => ({ title: str(d?.title).slice(0, 90), start: MM.test(str(d?.start)) ? str(d.start) : '', end: MM.test(str(d?.end)) ? str(d.end) : '' }))
+    .filter((d) => d.title.length >= 2 && !seenDish.has(d.title.toLowerCase()) && seenDish.add(d.title.toLowerCase()))
+    .slice(0, MAX_OTHER_DISHES)
   return {
-    errors, warnings,
+    errors, warnings, other_dishes,
     recipe: {
       title, someone_talks: raw.someone_talks !== false, language_code: str(raw.language_code).toLowerCase(), language_name: str(raw.language_name),
       base_servings: base, servings_estimated: raw.servings_estimated === true, time_minutes: Math.round(time), veg: raw.veg, category,

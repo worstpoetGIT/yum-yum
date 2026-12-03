@@ -243,6 +243,9 @@ test('when the first model is overloaded the next one answers', async () => {
   // every model failing gives the last honest error
   const allBusy = new GeminiProvider({ key: 'K', models: ['a', 'b'], retryDelayMs: 0, fetchImpl: async () => ({ status: 429, ok: false, text: async () => '', json: async () => ({}) }) })
   await assert.rejects(allBusy.generate({ system: 's', parts: [] }), { code: 'busy' })
+  // every model "high demand" (503): busy too, in plain words, not "had a problem"
+  const all503 = new GeminiProvider({ key: 'K', models: ['a', 'b'], retryDelayMs: 0, fetchImpl: async () => ({ status: 503, ok: false, text: async () => 'high demand', json: async () => ({}) }) })
+  await assert.rejects(all503.generate({ system: 's', parts: [] }), (e) => e.code === 'busy' && /overloaded/.test(e.message))
 })
 
 test('a silent video (no speech, no on-screen text) is accepted and labelled "No speech"', async () => {
@@ -382,4 +385,63 @@ test('a YouTube video Google may not watch says so plainly and is not retried on
   assert.equal(calls, 1)
   // the same 403 on a typed note is not about a video: stays the generic error
   await assert.rejects(g.generate({ system: 's', parts: [{ text: 'note' }] }), (e) => e.code === 'llm_error')
+})
+
+// ---- videos that teach several dishes: each dish becomes its own recipe
+const multi = (args) => {
+  const ask = args.parts.map((p) => p.text || '').join(' ')
+  const only = ask.match(/Write the recipe for "([^"]+)" ONLY/)?.[1]
+  if (only === 'Tomato Rice') return goodRaw({ title: 'Tomato Rice', language_code: 'kn', language_name: 'Kannada', swatch_preferences: ['Chilli'], other_dishes: [{ title: 'Should be ignored', start: '', end: '' }] })
+  if (only === 'Coconut Rice') return goodRaw({ title: 'Coconut Rice', language_code: 'kn', language_name: 'Kannada', swatch_preferences: ['Chilli'] })
+  if (only === 'Broken Dish') return { is_recipe: true, title: 'x' }
+  return goodRaw({ title: 'Lemon Rice', language_code: 'kn', language_name: 'Kannada', swatch_preferences: ['Chilli'], other_dishes: [
+    { title: 'Tomato Rice', start: '03:10', end: '06:40' }, { title: 'Coconut Rice', start: '06:41', end: '9:99x' }, { title: 'lemon rice', start: '', end: '' }] })
+}
+
+test('a video with three dishes comes back as three recipes, for the price of one read', async () => {
+  const p = new FakeProvider(multi)
+  const t = await makeApp({ provider: p })
+  const r = await post(t.app, '/v1/recipe/link', { url: YT, used: [] })
+  assert.equal(r.statusCode, 200)
+  const b = r.json()
+  assert.deepEqual(b.recipes.map((x) => x.title), ['Lemon Rice', 'Tomato Rice', 'Coconut Rice'])
+  assert.equal(b.recipe.title, 'Lemon Rice') // older apps read only this
+  assert.equal(b.remaining, 4) // one read, not three
+  assert.equal(p.calls.length, 3)
+  // dish 2 is asked for by name and time, with the same video
+  const second = p.calls.find((c) => c.parts.some((x) => /"Tomato Rice" ONLY/.test(x.text || '')))
+  assert.match(second.parts.at(-1).text, /from about 03:10 to 06:40/)
+  assert.equal(second.parts[0].file_data.file_uri, p.calls[0].parts[0].file_data.file_uri)
+  // a bad time is dropped, not passed on
+  assert.doesNotMatch(p.calls.find((c) => /"Coconut Rice" ONLY/.test(c.parts.at(-1).text || '')).parts.at(-1).text, /9:99x/)
+  // every dish: its own colour, nutrition, and the language of the video
+  assert.deepEqual(b.recipes.map((x) => x.swatch), ['Chilli', 'Saffron', 'Turmeric'])
+  assert.ok(b.recipes.every((x) => x.nutrition && x.language_name === 'Kannada'))
+  assert.ok(b.recipes.every((x) => !('other_dishes' in x)))
+  // the next person gets all three from the cache
+  const again = (await post(t.app, '/v1/recipe/link', { url: YT }, H('device-two-2222'))).json()
+  assert.equal(again.cached, true)
+  assert.equal(again.recipes.length, 3)
+  assert.equal(p.calls.length, 3)
+  await t.close()
+})
+
+test('a dish that cannot be read is left out; the rest are kept', async () => {
+  const p = new FakeProvider((args) => {
+    const only = args.parts.map((x) => x.text || '').join(' ').match(/Write the recipe for "([^"]+)" ONLY/)?.[1]
+    if (only === 'Broken Dish') return { is_recipe: true, title: 'x' }
+    return goodRaw(only ? { title: only } : { other_dishes: [{ title: 'Broken Dish', start: '', end: '' }, { title: 'Pulao', start: '', end: '' }] })
+  })
+  const t = await makeApp({ provider: p })
+  const b = (await post(t.app, '/v1/recipe/link', { url: YT })).json()
+  assert.deepEqual(b.recipes.map((x) => x.title), ['Egg Curry', 'Pulao'])
+  await t.close()
+})
+
+test('a single dish still comes back as one recipe, in both fields', async () => {
+  const t = await makeApp()
+  const b = (await post(t.app, '/v1/recipe/link', { url: YT })).json()
+  assert.equal(b.recipes.length, 1)
+  assert.equal(b.recipes[0].title, b.recipe.title)
+  await t.close()
 })

@@ -32,6 +32,8 @@ test('classifyUrl handles YouTube, Instagram and plain pages', () => {
   assert.deepEqual(classifyUrl('https://youtu.be/dQw4w9WgXcQ?t=5'), { type: 'youtube', id: 'dQw4w9WgXcQ', canonical: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' })
   assert.equal(classifyUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=x').id, 'dQw4w9WgXcQ')
   assert.equal(classifyUrl('https://www.youtube.com/shorts/dQw4w9WgXcQ').type, 'youtube')
+  assert.equal(classifyUrl('https://youtube.com/shorts/dQw4w9WgXcQ?si=abc').id, 'dQw4w9WgXcQ')
+  assert.throws(() => classifyUrl('https://youtube.com/clip/Ugkx-Qmt_vHvH60tQsQ_c1nQjmXGWOxfmSS2?si=x'), { code: 'youtube_clip' })
   assert.equal(classifyUrl('https://m.youtube.com/watch?v=dQw4w9WgXcQ').type, 'youtube')
   assert.equal(classifyUrl('https://www.instagram.com/reel/ABC123/?igsh=zz').type, 'instagram')
   assert.equal(classifyUrl('https://example.com/recipe#top').canonical, 'https://example.com/recipe')
@@ -195,4 +197,17 @@ test('merged stages and one-line steps are sent back for repair, but only warned
   const last = validateRecipe(r, { lenient: true })
   assert.deepEqual(last.errors, [])
   assert.equal(last.warnings.filter((w) => /covers 5|one sentence/.test(w)).length, 2)
+})
+
+test('an amount with no ingredient name after it gets the name put in', () => {
+  const r = goodRaw()
+  r.steps[1].text = 'Heat {oil} in a pan on medium heat. Add {onion}, stir and fry for 8 minutes until golden.'
+  r.steps[0].text = 'Lower {egg} into boiling water and boil for 9 minutes. Cool them in cold water and peel them carefully.'
+  const v = validateRecipe(r)
+  assert.deepEqual(v.errors, [])
+  assert.match(v.recipe.steps[0].text, /^Lower \{egg\} eggs into/)
+  assert.match(v.recipe.steps[1].text, /Heat \{oil\} of sunflower oil in a pan/)
+  assert.match(v.recipe.steps[1].text, /Add \{onion\} of onion, stir/)
+  // already named (also by a word of a longer name): left alone
+  assert.match(v.recipe.steps[2].text, /\{turmeric\} of turmeric powder and \{rcp\} of red chilli powder/)
 })

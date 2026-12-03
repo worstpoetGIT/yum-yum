@@ -47,7 +47,7 @@ export async function uploadVideo(file, { used = [], rid = '', onProgress = () =
     x.open('POST', `${API_BASE}/v1/recipe/video?used=${encodeURIComponent(used.join(','))}&rid=${encodeURIComponent(rid)}`)
     x.setRequestHeader('authorization', `Bearer ${t}`)
     x.setRequestHeader('content-type', type)
-    x.timeout = 420000 // upload + Gemini reading a busy video can take a few minutes
+    x.timeout = 900000 // upload + Gemini reading a busy video (several dishes: each in turn) can take minutes
     x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total) }
     x.onload = async () => {
       let data = null
