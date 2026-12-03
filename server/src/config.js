@@ -11,7 +11,7 @@ export function loadConfig(env = process.env) {
     youtubeKey: env.YOUTUBE_API_KEY || '', // optional: the video's real title and description (YouTube Data API)
     // tried in order: when one is overloaded, slow or retired the next one answers. Google renames models often,
     // so check the model list for your key when deploying (GET /v1beta/models).
-    geminiModels: (env.GEMINI_MODELS || env.GEMINI_MODEL || 'gemini-3.5-flash,gemini-3.6-flash,gemini-3.1-flash-lite').split(',').map((m) => m.trim()).filter(Boolean),
+    geminiModels: (env.GEMINI_MODELS || env.GEMINI_MODEL || 'gemini-3.5-flash,gemini-3.6-flash,gemini-3-flash-preview,gemini-3.8-flash,gemini-3.7-flash,gemini-3.1-flash-lite,gemini-3.5-flash-lite').split(',').map((m) => m.trim()).filter(Boolean),
     deviceDailyLimit: num(env.USER_DAILY_LIMIT ?? env.DEVICE_DAILY_LIMIT, 50), // fresh recipes per account per day (cached recipes are free)
     // sign-in: HMAC secret for login codes (set it in production, or codes break on every restart), SMTP for sending them
     codeSecret: env.CODE_SECRET || randomBytes(32).toString('hex'),
