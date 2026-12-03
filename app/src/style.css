@@ -207,6 +207,7 @@ details.danger{margin-top:14px}details.danger summary{color:var(--danger);cursor
 /* cards stay solid (no seeing through them); the far ones fade into the paper instead */
 .ing::after{content:"";position:absolute;inset:0;background:var(--paper);opacity:var(--fade,0);pointer-events:none;border-radius:inherit}
 .ing.front{border-color:var(--acc)}
+.ing:not(.front){border-color:color-mix(in srgb,var(--line) 30%,transparent)} /* the cards behind: faint edges, so they melt into the paper */
 .ing svg.d{width:58px;height:58px;flex:none}
 .ing .txt{font-size:16.5px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .ing .txt .q{display:block;margin:0 auto 3px;width:fit-content}
