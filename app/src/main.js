@@ -453,113 +453,18 @@ async function openRecipe(how) {
   $('#crumbTxt').textContent = [r.cuisine, r.category].filter(Boolean).join(' • ')
   $('#timePill').innerHTML = `<svg viewBox="0 0 24 24"><circle class="ln" cx="12" cy="12" r="8.5"/><path class="ln" d="M12 7.5V12l3 2"/></svg>${fmtTime(r.time_minutes)}`
   $('#heroIc').innerHTML = cover(r)
-  if (how !== 'back') ring.reset() // a newly opened recipe starts at its first ingredient
   await drawRecipe(); if (how === 'back') show('recipe', false, 'back'); else { show('recipe'); $('#recipe .scroll').scrollTop = 0 }
-  requestAnimationFrame(() => { ring.place(); ring.loop() }) // now the ring has its real width; start it turning
 }
-// ---------- the ingredient ring
-// Cards stand upright round a flat ring seen from above (like the Endurance): each card lies along a spoke, so the
-// side cards face you and the near/far ones are edge-on. It turns slowly by itself; a swipe spins it (the near cards
-// travel left on a leftward swipe) and it coasts to a stop. Tapping a card lifts it into the open middle, big, with its
-// amount and + for the grocery list.
-const ring = (() => {
-  let angle = 0, vel = 0, raf = 0, drag = null, moved = false, idleAt = 0, open = -1
-  const TILT = -24 // degrees: how far above the ring we look from
-  const AUTO = -0.0022 // radians a frame when left alone (near cards drift left)
-  const el = () => $('#ings'), cards = () => $$('#ings .ing'), count = () => cards().length
-  const radius = () => { const n = count(), w = el()?.clientWidth || 360; return Math.min(w / 2 - 52, Math.max(96, (n * 58) / (Math.PI * 2))) }
-  function place() { // where each card stands on the ring (only when the cards change)
-    const n = count(), r = radius()
-    cards().forEach((c, i) => { c.style.transform = `rotateY(${(i * 360) / n}deg) translateZ(${r.toFixed(1)}px) rotateY(90deg)` })
-  }
-  function turn() { const w = $('#ings .wheel'); if (w) w.style.transform = `translateY(-6px) rotateX(${TILT}deg) rotateY(${angle}rad)` }
-  function loop() {
-    cancelAnimationFrame(raf)
-    const tick = () => {
-      if (drag) return
-      const visible = $('.screen.on')?.id === 'recipe' && !document.hidden
-      if (!visible) { raf = 0; return } // nothing spins off screen (battery)
-      if (open < 0 && !REDUCED && performance.now() > idleAt) vel += (AUTO - vel) * 0.02 // ease back into the slow turn
-      else vel *= 0.95
-      angle += vel; turn()
-      if (REDUCED && Math.abs(vel) < 0.0005) { raf = 0; return }
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-  }
-  function lift(i) { // show card i big in the middle of the ring
-    const g = cur.entry.recipe.ingredients[i]; if (!g) return
-    open = i; $('#ingPop')?.remove()
-    const c = cards()[i], on = c?.classList.contains('on')
-    el().insertAdjacentHTML('beforeend', `<div class="ingPop" id="ingPop"><svg class="d" viewBox="0 0 64 64">${sk(ingredientIcon(g.name))}</svg>
-      <div class="txt"><button class="q ${g.estimated ? 'est' : ''}" data-k="${esc(g.key)}"><span>${esc(amountOf(g))}</span></button>${esc(g.name)}</div>
-      <button class="plus ${on ? 'on' : ''}" data-k="${esc(g.key)}" aria-label="Add ${esc(g.name)} to the grocery list">${on ? '✓' : '+'}</button></div>`)
-    const pop = $('#ingPop')
-    pop.querySelector('.q').onclick = (ev) => { ev.stopPropagation(); editAmount(ev.currentTarget) }
-    pop.querySelector('.plus').onclick = async (ev) => {
-      ev.stopPropagation(); haptic()
-      await addLines([g]); await drawRecipe(); lift(i)
-    }
-    pop.onclick = (ev) => ev.stopPropagation()
-    $('#ringPos').textContent = `${i + 1} of ${count()} · tap outside to close`
-  }
-  function close() { open = -1; $('#ingPop')?.remove(); $('#ringPos').textContent = count() ? `${count()} ingredients · swipe to spin, tap one to open it` : ''; idleAt = performance.now() + 1200; loop() }
-  function bind() {
-    const e = el()
-    e.addEventListener('pointerdown', (ev) => {
-      if (ev.target.closest('#ingPop')) return
-      drag = { x: ev.clientX, y: ev.clientY, last: ev.clientX, t: performance.now(), id: ev.pointerId, axis: null }; moved = false
-    })
-    e.addEventListener('pointermove', (ev) => {
-      if (!drag || ev.pointerId !== drag.id) return
-      const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y
-      if (!drag.axis) {
-        if (Math.hypot(dx, dy) < 7) return
-        drag.axis = 'x' // any drag that starts on the wheel spins it; the page never scrolls from here
-        e.setPointerCapture(ev.pointerId); cancelAnimationFrame(raf); vel = 0
-      }
-      moved = true
-      const now = performance.now(), dA = (ev.clientX - drag.last) / ((e.clientWidth || 360) * 0.42)
-      angle += dA; vel = (dA / Math.max(now - drag.t, 8)) * 16; drag.last = ev.clientX; drag.t = now
-      turn()
-    })
-    const end = (ev) => {
-      if (!drag || ev.pointerId !== drag.id) return
-      drag = null; idleAt = performance.now() + 2500; loop()
-    }
-    e.addEventListener('pointerup', end); e.addEventListener('pointercancel', end)
-    // the wheel owns every touch that starts on it (iOS still scrolls the page from touch-action:none areas otherwise)
-    e.addEventListener('touchmove', (ev) => { if (!ev.target.closest('#ingPop')) ev.preventDefault() }, { passive: false })
-    e.addEventListener('click', (ev) => {
-      if (moved) { moved = false; ev.stopPropagation(); ev.preventDefault(); return } // a swipe is not a tap
-      const c = ev.target.closest('.ing')
-      if (c) lift(+c.dataset.i); else if (open >= 0) close()
-    })
-    addEventListener('resize', () => place())
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) loop() })
-  }
-  return {
-    place() { place(); turn() },
-    draw(onList) { // (re)build the cards; the lifted card stays lifted
-      const r = cur.entry.recipe
-      el().innerHTML = `<div class="wheel">${r.ingredients.map((g, i) => {
-        const face = (cls) => `<div class="face ${cls}"><svg class="d" viewBox="0 0 64 64">${sk(ingredientIcon(g.name))}</svg><b>${esc(amountOf(g))}</b><span>${esc(g.name)}</span></div>`
-        return `<div class="ing ${onList[i] ? 'on' : ''}" data-i="${i}" role="button" aria-label="${esc(amountOf(g) + ' ' + g.name)}">${face('front')}${face('back')}</div>`
-      }).join('')}</div>`
-      place(); turn()
-      if (open >= 0 && open < r.ingredients.length) lift(open); else close()
-    },
-    loop, bind, reset() { angle = 0; vel = 0; open = -1; idleAt = 0 },
-  }
-})()
-ring.bind()
-
 async function drawRecipe() {
   const e = cur.entry, r = e.recipe, rid = cur.item?.id || 'new'
   $('#servPill').innerHTML = `${vd(r.veg)} ${stomWord(e.stomachs)} ▾`
   $('#servPill').onclick = () => show('stom')
   const inList = await Promise.all(r.ingredients.map((g) => (cur.item ? data.inShop(rid, g.key) : false)))
-  ring.draw(inList)
+  $('#ings').innerHTML = r.ingredients.map((g, i) => `<div class="ing"><svg class="d" viewBox="0 0 64 64">${sk(ingredientIcon(g.name))}</svg>
+    <div class="txt"><button class="q ${g.estimated ? 'est' : ''}" data-k="${esc(g.key)}"><span>${esc(amountOf(g))}</span></button> ${esc(g.name)}</div>
+    <button class="plus ${inList[i] ? 'on' : ''}" data-k="${esc(g.key)}" aria-label="Add to grocery list">${inList[i] ? '✓' : '+'}</button></div>`).join('')
+  $$('#ings .plus').forEach((b) => (b.onclick = async () => { await addLines(r.ingredients.filter((g) => g.key === b.dataset.k)); drawRecipe() }))
+  $$('#ings .q').forEach((b) => (b.onclick = () => editAmount(b)))
   $('#stepsList').innerHTML = r.steps.map((st) => `<li><div><b>${esc(st.title)}</b><p>${stepText(st.text)}</p></div></li>`).join('')
   drawNutrition()
   const src = e.source_url ? `From <a href="${esc(e.source_url)}" target="_blank" rel="noopener">${esc(e.source_url)}</a>. ` : e.source === 'note' ? 'From your note. ' : e.source === 'video' ? 'From a video you chose. ' : ''
