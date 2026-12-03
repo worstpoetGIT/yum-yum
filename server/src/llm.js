@@ -37,8 +37,16 @@ export class GeminiProvider {
     for (const model of ready) {
       // a "high demand" spike is short: wait once and retry the same model. Out of quota: straight to the next one.
       for (let attempt = 0; attempt < 2; attempt++) {
-        try { return await this.callModel(model, { system, parts, history, schema }) } catch (e) {
+        const t0 = this.now()
+        const secs = () => Math.round((this.now() - t0) / 1000)
+        try {
+          const out = await this.callModel(model, { system, parts, history, schema })
+          console.error(`gemini ok ${model} ${secs()}s ${schema?.title || 'recipe'}`)
+          return out
+        } catch (e) {
           last = e
+          // every attempt is logged (never the key or the content): which model, how long, what went wrong
+          console.error(`gemini fail ${model} ${secs()}s ${e.code || e.name}${e.upstream ? ' ' + e.upstream : ''}${e.quota ? ' quota-' + e.quota : ''}`)
           // overloaded / slow / retired / out of quota on this model: retry or try the next one. Anything else is final.
           if (!(e instanceof HttpError) || !['busy', 'timeout', 'llm_unreachable', 'llm_error'].includes(e.code)) throw e
           // used up for today: skip this model on every read until Google's daily reset
