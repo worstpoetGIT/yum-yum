@@ -200,17 +200,28 @@ details.danger{margin-top:14px}details.danger summary{color:var(--danger);cursor
 .acts{margin:4px 0 6px}
 .btn-add{display:inline-flex;align-items:center;gap:8px;font-size:16px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;padding:4px 0}
 .btn-add svg{width:16px;height:16px}
-/* the ingredient ring: cards on a tilted wheel (the Endurance from slightly above); swipe and every card travels left */
-.ring{position:relative;height:240px;margin:6px -22px 0;touch-action:pan-y;user-select:none;-webkit-user-select:none;perspective:900px;--skp:var(--paper)}
-.ing{position:absolute;left:50%;top:18px;width:148px;height:198px;margin-left:-74px;border:1.3px solid var(--line);border-radius:22px;background:var(--paper);
-  display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:14px 10px 12px;text-align:center;will-change:transform;backface-visibility:hidden;overflow:hidden}
-/* cards stay solid (no seeing through them); the far ones fade into the paper instead */
-.ing::after{content:"";position:absolute;inset:0;background:var(--paper);opacity:var(--fade,0);pointer-events:none;border-radius:inherit}
-.ing.front{border-color:var(--acc)}
-.ing svg.d{width:58px;height:58px;flex:none}
-.ing .txt{font-size:16.5px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
-.ing .txt .q{display:block;margin:0 auto 3px;width:fit-content}
+/* the ingredient ring: small upright cards standing round a flat ring seen from above (the Endurance). The side cards
+   face you, the near and far ones are edge-on, the middle is open. Swipe to spin it; tap a card to lift it out. */
+.ring{position:relative;height:258px;margin:6px -22px 0;touch-action:pan-y;user-select:none;-webkit-user-select:none;perspective:1150px;perspective-origin:50% 20%;overflow:hidden;contain:paint;--skp:var(--paper)}
+.ring .wheel{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}
+.ing{position:absolute;left:-33px;top:-44px;width:66px;height:88px;transform-style:preserve-3d;cursor:pointer}
+.ing .face{position:absolute;inset:0;border:1.1px solid var(--line);border-radius:10px;background:var(--paper);backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px 4px;text-align:center;overflow:hidden}
+.ing .face.back{transform:rotateY(180deg)}
+.ing .face svg.d{width:34px;height:34px;flex:none}
+.ing .face b{font-size:10.5px;font-weight:600;line-height:1.1}
+.ing .face span{font-size:10px;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.ing.on .face{border-color:var(--ok)}
+.ing.on .face::after{content:"✓";position:absolute;top:3px;right:5px;font-size:10px;color:var(--ok)}
 .ringPos{text-align:center;font-size:14px;color:var(--muted);margin-top:2px}
+/* the lifted card, in the open middle of the ring */
+.ingPop{position:absolute;left:50%;top:50%;width:156px;min-height:196px;margin:-98px 0 0 -78px;z-index:5;border:1.3px solid var(--acc);border-radius:22px;background:var(--paper);
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:14px 10px 12px;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.18);
+  animation:popIn .22s cubic-bezier(.2,.9,.3,1.2)}
+.ingPop svg.d{width:60px;height:60px;flex:none}
+.ingPop .txt{font-size:16.5px;line-height:1.2;word-break:break-word}
+.ingPop .txt .q{display:block;margin:0 auto 3px;width:fit-content}
+@keyframes popIn{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
 .q{display:inline;font-weight:600;border-bottom:1px dashed var(--line);padding:0 1px}
 .q.est::after{content:" ≈";color:var(--muted);font-weight:400}
 .q input{width:78px;border:0;border-bottom:1.5px solid var(--acc);background:none;font:inherit;font-weight:600;outline:0;padding:0}
