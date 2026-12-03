@@ -116,7 +116,9 @@ export function validateRecipe(raw, { lenient = false } = {}) {
   if (!raw || typeof raw !== 'object') return { errors: ['the answer is not an object'], warnings, recipe: null }
   if (raw.is_recipe === false) return { errors, warnings, recipe: null, notRecipe: true }
 
-  const title = str(raw.title)
+  // the creator's words, minus what is never part of a dish's name: "recipe", hashtags, emojis
+  const title = str(raw.title).replace(/#\S+/g, ' ').replace(/\brecipes?\b/gi, ' ').replace(/[\p{Extended_Pictographic}\uFE0F]/gu, ' ')
+    .replace(/\s+([,|:-])?\s*$/, '').replace(/^\s*[,|:-]\s*/, '').replace(/\s{2,}/g, ' ').trim()
   if (title.length < 2 || title.length > 90) errors.push('title must be 2-90 characters')
   const base = num(raw.base_servings)
   if (!(base >= 0.5 && base <= 50)) errors.push('base_servings must be between 0.5 and 50')

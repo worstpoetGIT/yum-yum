@@ -211,3 +211,11 @@ test('an amount with no ingredient name after it gets the name put in', () => {
   // already named (also by a word of a longer name): left alone
   assert.match(v.recipe.steps[2].text, /\{turmeric\} of turmeric powder and \{rcp\} of red chilli powder/)
 })
+
+test('the title keeps the creator\'s words but never "recipe", hashtags or emojis', () => {
+  const t = (title) => validateRecipe(goodRaw({ title })).recipe.title
+  assert.equal(t('Egg Curry Recipe Dhaba Style'), 'Egg Curry Dhaba Style')
+  assert.equal(t('Dhaba Style Egg Curry #shorts 🔥'), 'Dhaba Style Egg Curry')
+  assert.equal(t('Gongura Mutton Recipe'), 'Gongura Mutton')
+  assert.equal(t('Punjabi Chicken Masala Gravy'), 'Punjabi Chicken Masala Gravy')
+})
