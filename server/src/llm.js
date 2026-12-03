@@ -29,11 +29,12 @@ export class GeminiProvider {
     this.configured = Boolean(key)
   }
 
-  async generate({ system, parts, history = [], schema = RESPONSE_SCHEMA }) {
+  /** models: which of this.models to try (default all), so the backup reader can sit between the main and the lesser ones */
+  async generate({ system, parts, history = [], schema = RESPONSE_SCHEMA, models = this.models }) {
     if (!this.configured) throw new HttpError(503, 'not_configured', 'The recipe reader is not switched on yet.')
     let last
     const now = this.now()
-    const ready = this.models.filter((m) => !(this.spent.get(m) > now))
+    const ready = models.filter((m) => !(this.spent.get(m) > now))
     for (const model of ready) {
       // a "high demand" spike is short: wait once and retry the same model. Out of quota: straight to the next one.
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -57,7 +58,7 @@ export class GeminiProvider {
       }
     }
     // every model has used today's free allowance
-    if (!ready.length || (last?.quota === 'day' && this.models.every((m) => this.spent.get(m) > this.now()))) {
+    if (!ready.length || (last?.quota === 'day' && models.every((m) => this.spent.get(m) > this.now()))) {
       throw new HttpError(503, 'busy', 'Yum Yum has used all of today’s free recipe reading from Google. It comes back tomorrow morning; this didn’t use up a recipe.')
     }
     // every model said "high demand": that is Google being busy, not a broken recipe, so say so plainly

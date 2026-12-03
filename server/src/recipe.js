@@ -92,7 +92,14 @@ const HARD_ACTIONS_PER_STEP = 4 // more than this means separate stages were mer
 export const MAX_OTHER_DISHES = 5 // a "10 breakfasts" video gives its first 6 dishes
 const MIN_SENTENCES = 2 // prompt rule 6: 2 to 5 sentences (heat, time, how it looks when ready, a mistake to avoid)
 
-const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN)
+// a number, or a number written as text ("6", "0.5", "1/2", "1 1/2"): some readers (Groq) send amounts as text
+const num = (v) => {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : NaN
+  const m = typeof v === 'string' && /^\s*(?:(\d+)\s+)?(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*$/.exec(v)
+  if (!m) return NaN
+  const frac = m[3] ? +m[2] / +m[3] : +m[2]
+  return m[3] && !(+m[3] > 0) ? NaN : (m[1] ? +m[1] : 0) + frac
+}
 const str = (v) => (typeof v === 'string' ? v.trim() : '')
 
 // The token is only the amount, so the ingredient's name must follow it ("Heat {oil} in a pan" would show

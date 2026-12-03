@@ -219,3 +219,15 @@ test('the title keeps the creator\'s words but never "recipe", hashtags or emoji
   assert.equal(t('Gongura Mutton Recipe'), 'Gongura Mutton')
   assert.equal(t('Punjabi Chicken Masala Gravy'), 'Punjabi Chicken Masala Gravy')
 })
+
+test('amounts written as text are read as numbers ("6", "0.5", "1/2", "1 1/2")', () => {
+  const r = goodRaw()
+  r.ingredients[0].qty = '6'; r.ingredients[2].qty = '1/2'; r.ingredients[3].qty = '1 1/2'; r.ingredients[4].qty = '30'
+  r.ingredients[0].grams = '300'; r.base_servings = '2'
+  const v = validateRecipe(r)
+  assert.deepEqual(v.errors, [])
+  assert.deepEqual(v.recipe.ingredients.map((g) => g.qty), [6, 120, 0.5, 1.5, 30])
+  assert.equal(v.recipe.base_servings, 2)
+  r.ingredients[1].qty = 'a handful'
+  assert.ok(validateRecipe(r).errors.some((e) => /qty must be a positive number/.test(e)))
+})

@@ -6,7 +6,7 @@ import { HttpError } from './errors.js'
  * video in it stays Gemini's. Same generate() as GeminiProvider: the Gemini-style schema is turned into JSON Schema.
  */
 export class GroqProvider {
-  constructor({ key, models = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'], timeoutMs = 120000, fetchImpl = fetch }) {
+  constructor({ key, models = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'], timeoutMs = 120000, fetchImpl = fetch }) {
     this.key = key
     this.models = models
     this.timeoutMs = timeoutMs
@@ -40,10 +40,11 @@ export class GroqProvider {
     throw last
   }
 
-  async call(model, messages, schema) {
+  async call(model, messages, schema, retried = false) {
     const body = {
       model, messages, temperature: 0.3, max_completion_tokens: 16000,
-      response_format: schema ? { type: 'json_schema', json_schema: { name: (schema.title || 'recipe').replace(/[^a-z0-9_]/gi, '_'), schema: toJsonSchema(schema), strict: false } } : { type: 'json_object' },
+      // strict: the model can only write what the schema allows (exact field names, numbers as numbers)
+      response_format: schema ? { type: 'json_schema', json_schema: { name: (schema.title || 'recipe').replace(/[^a-z0-9_]/gi, '_'), schema: toJsonSchema(schema, true), strict: true } } : { type: 'json_object' },
     }
     let res
     try {
@@ -57,7 +58,15 @@ export class GroqProvider {
       if (e?.name === 'TimeoutError' || e?.name === 'AbortError') throw new HttpError(504, 'timeout', 'Reading that took too long. Try again.')
       throw new HttpError(502, 'llm_unreachable', 'The recipe reader could not be reached.')
     }
-    if (res.status === 429) throw new HttpError(503, 'busy', 'Lots of recipes are being read right now. Try again in a few minutes.')
+    if (res.status === 429) {
+      // the free per-minute limit: Groq says how long to wait. Short waits are worth it (once); long ones are not.
+      const wait = parseFloat(res.headers?.get?.('retry-after')) || 0
+      if (!retried && wait > 0 && wait <= 30) {
+        await new Promise((r) => setTimeout(r, wait * 1000))
+        return this.call(model, messages, schema, true)
+      }
+      throw new HttpError(503, 'busy', 'Lots of recipes are being read right now. Try again in a few minutes.')
+    }
     if (!res.ok) {
       const text = await res.text().catch(() => '')
       console.error('groq error', model, res.status, text.split(this.key).join('[key]').slice(0, 300))
@@ -72,34 +81,45 @@ export class GroqProvider {
   }
 }
 
-/** Gemini's schema dialect (type: 'OBJECT', propertyOrdering) -> standard JSON Schema. */
-export function toJsonSchema(s) {
-  if (Array.isArray(s)) return s.map(toJsonSchema)
+/** Gemini's schema dialect (type: 'OBJECT', propertyOrdering) -> standard JSON Schema. strict: Groq's strict mode,
+ * which makes the model follow it exactly: every object closed (additionalProperties false) and every field required. */
+export function toJsonSchema(s, strict = false) {
+  if (Array.isArray(s)) return s.map((x) => toJsonSchema(x, strict))
   if (!s || typeof s !== 'object') return s
   const out = {}
   for (const [k, v] of Object.entries(s)) {
-    if (k === 'propertyOrdering') continue
+    if (k === 'propertyOrdering' || (strict && k === 'title')) continue
     if (k === 'type' && typeof v === 'string') out.type = v.toLowerCase()
-    else if (k === 'properties') out.properties = Object.fromEntries(Object.entries(v).map(([p, d]) => [p, toJsonSchema(d)]))
-    else out[k] = toJsonSchema(v)
+    else if (k === 'properties') out.properties = Object.fromEntries(Object.entries(v).map(([p, d]) => [p, toJsonSchema(d, strict)]))
+    else out[k] = toJsonSchema(v, strict)
   }
+  if (strict && out.type === 'object' && out.properties) { out.additionalProperties = false; out.required = Object.keys(out.properties) }
   return out
 }
 
-/** Gemini first; when it fails for a reason that isn't the content (busy, out of quota, slow) and there is no
- * video in the request, Groq answers instead. Videos (upload, delete) are always Gemini's. */
+/**
+ * Who answers, in order. Text (notes, web pages, captions, nutrition): Gemini's main models, then Groq, then
+ * Gemini's lesser ones. Anything with a video: Gemini only (main, then lesser), since nothing else free can watch.
+ * Content problems (blocked, not a recipe) are final: no one else is asked.
+ */
 export class FallbackProvider {
-  constructor(primary, backup) { this.primary = primary; this.backup = backup }
+  constructor(primary, backup, { mainCount = 2 } = {}) { this.primary = primary; this.backup = backup; this.mainCount = mainCount }
   get configured() { return this.primary.configured || this.backup?.configured }
   uploadVideo(...a) { return this.primary.uploadVideo(...a) }
   deleteFile(...a) { return this.primary.deleteFile(...a) }
   async generate(args) {
-    const canBackup = this.backup?.configured && GroqProvider.canRead(args.parts)
-    if (!this.primary.configured && canBackup) return this.backup.generate(args)
-    try { return await this.primary.generate(args) } catch (e) {
-      if (!canBackup || !(e instanceof HttpError) || !['busy', 'timeout', 'llm_unreachable', 'llm_error', 'not_configured'].includes(e.code)) throw e
-      console.error(`gemini unavailable (${e.code}): using the backup reader`)
-      return this.backup.generate(args)
+    const text = this.backup?.configured && GroqProvider.canRead(args.parts)
+    if (!text) return this.primary.generate(args)
+    const all = this.primary.models || []
+    const tiers = (all.length ? [{ p: this.primary, models: all.slice(0, this.mainCount) }, { p: this.backup }, { p: this.primary, models: all.slice(this.mainCount) }]
+      : [{ p: this.primary }, { p: this.backup }]).filter((t) => t.p.configured && (!t.models || t.models.length))
+    let last
+    for (const t of tiers) {
+      try { return await t.p.generate(t.models ? { ...args, models: t.models } : args) } catch (e) {
+        last = e
+        if (!(e instanceof HttpError) || !['busy', 'timeout', 'llm_unreachable', 'llm_error', 'llm_empty', 'llm_bad_output', 'not_configured'].includes(e.code)) throw e
+      }
     }
+    throw last
   }
 }

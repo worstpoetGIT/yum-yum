@@ -543,12 +543,15 @@ test('when Gemini is busy, a text read goes to Groq; a video never does', async 
   const sent = []
   const groqFetch = async (url, init) => { sent.push(JSON.parse(init.body)); return { status: 200, ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(goodRaw()) } }] }) } }
   const groq = new GroqProvider({ key: 'GSK', models: ['m1'], fetchImpl: groqFetch })
-  const busyGemini = { configured: true, async generate() { const e = new HttpError(503, 'busy', 'busy'); throw e } }
+  const busyGemini = { configured: true, models: ['g1'], async generate() { const e = new HttpError(503, 'busy', 'busy'); throw e } }
   const p = new FallbackProvider(busyGemini, groq)
   const out = await p.generate({ system: 'S', parts: [{ text: 'a note' }], history: [{ role: 'model', parts: [{ text: '{}' }] }, { role: 'user', parts: [{ text: 'fix it' }] }], schema: { type: 'OBJECT', properties: { a: { type: 'STRING' } } } })
   assert.equal(out.title, 'Egg Curry')
   assert.deepEqual(sent[0].messages.map((m) => m.role), ['system', 'user', 'assistant', 'user'])
   assert.equal(sent[0].response_format.json_schema.schema.properties.a.type, 'string')
+  assert.equal(sent[0].response_format.json_schema.strict, true)
+  assert.equal(sent[0].response_format.json_schema.schema.additionalProperties, false)
+  assert.deepEqual(sent[0].response_format.json_schema.schema.required, ['a'])
   // a video: Gemini's error stands, Groq is never asked
   await assert.rejects(p.generate({ system: 'S', parts: [{ file_data: { file_uri: 'https://www.youtube.com/watch?v=x' } }, { text: 'watch' }] }), { code: 'busy' })
   assert.equal(sent.length, 1)
@@ -556,4 +559,23 @@ test('when Gemini is busy, a text read goes to Groq; a video never does', async 
   const blocked = new FallbackProvider({ configured: true, async generate() { throw new HttpError(422, 'blocked', 'no') } }, groq)
   await assert.rejects(blocked.generate({ system: 'S', parts: [{ text: 'x' }] }), { code: 'blocked' })
   assert.equal(sent.length, 1)
+})
+
+test('text: Gemini main models, then Groq, then the lesser Gemini models; videos never go to Groq', async () => {
+  const { FallbackProvider } = await import('../src/groq.js')
+  const tried = []
+  const gemini = { configured: true, models: ['main1', 'main2', 'lite1', 'lite2'], async generate(a) { tried.push('gemini:' + a.models.join('+')); throw new HttpError(503, 'busy', 'b') } }
+  let groqOk = false
+  const groq = { configured: true, async generate() { tried.push('groq'); if (groqOk) return { ok: 1 }; throw new HttpError(503, 'busy', 'b') } }
+  const p = new FallbackProvider(gemini, groq)
+  await assert.rejects(p.generate({ system: 's', parts: [{ text: 'note' }] }), { code: 'busy' })
+  assert.deepEqual(tried, ['gemini:main1+main2', 'groq', 'gemini:lite1+lite2'])
+  tried.length = 0; groqOk = true
+  assert.deepEqual(await p.generate({ system: 's', parts: [{ text: 'note' }] }), { ok: 1 })
+  assert.deepEqual(tried, ['gemini:main1+main2', 'groq']) // the lesser Gemini models aren't needed
+  tried.length = 0
+  const video = { system: 's', parts: [{ file_data: { file_uri: 'https://www.youtube.com/watch?v=x' } }] }
+  gemini.generate = async (a) => { tried.push('gemini:' + (a.models || ['all']).join('+')); throw new HttpError(503, 'busy', 'b') }
+  await assert.rejects(p.generate(video), { code: 'busy' })
+  assert.deepEqual(tried, ['gemini:all'])
 })
