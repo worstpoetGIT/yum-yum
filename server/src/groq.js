@@ -6,7 +6,7 @@ import { HttpError } from './errors.js'
  * video in it stays Gemini's. Same generate() as GeminiProvider: the Gemini-style schema is turned into JSON Schema.
  */
 export class GroqProvider {
-  constructor({ key, models = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'], timeoutMs = 120000, fetchImpl = fetch }) {
+  constructor({ key, models = ['openai/gpt-oss-120b'], timeoutMs = 120000, fetchImpl = fetch }) {
     this.key = key
     this.models = models
     this.timeoutMs = timeoutMs
@@ -59,9 +59,9 @@ export class GroqProvider {
       throw new HttpError(502, 'llm_unreachable', 'The recipe reader could not be reached.')
     }
     if (res.status === 429) {
-      // the free per-minute limit: Groq says how long to wait. Short waits are worth it (once); long ones are not.
-      const wait = parseFloat(res.headers?.get?.('retry-after')) || 0
-      if (!retried && wait > 0 && wait <= 30) {
+      // the free per-minute limit: Groq says how long to wait (up to a minute is worth it, once); a daily limit is not
+      const wait = parseFloat(res.headers?.get?.('retry-after')) || 20
+      if (!retried && wait <= 60) {
         await new Promise((r) => setTimeout(r, wait * 1000))
         return this.call(model, messages, schema, true)
       }
