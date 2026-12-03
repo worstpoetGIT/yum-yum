@@ -479,3 +479,30 @@ test('a bad or missing YouTube key never stops a read', async () => {
   assert.equal(called, false) // no key: YouTube is never asked
   await t.close()
 })
+
+test('a model out of its daily quota is skipped at once, and on later reads until the reset', async () => {
+  const { nextQuotaReset } = await import('../src/llm.js')
+  // 2026-12-03 12:00 UTC -> midnight in California = 2026-12-04 08:00 UTC (winter)
+  assert.equal(new Date(nextQuotaReset(Date.UTC(2026, 11, 3, 12))).toISOString(), '2026-12-04T08:00:00.000Z')
+  assert.equal(new Date(nextQuotaReset(Date.UTC(2026, 6, 3, 12))).toISOString(), '2026-07-04T07:00:00.000Z') // summer
+  let clock = Date.UTC(2026, 11, 3, 12)
+  const seen = []
+  const ok = { status: 200, ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(goodRaw()) }] } }] }) }
+  const fetchImpl = async (url) => {
+    const m = url.match(/models\/([^:]+):/)[1]; seen.push(m)
+    if (m === 'a') return { status: 429, ok: false, text: async () => '{"error":{"status":"RESOURCE_EXHAUSTED","details":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}}' }
+    return ok
+  }
+  const g = new GeminiProvider({ key: 'K', models: ['a', 'b'], fetchImpl, retryDelayMs: 0, now: () => clock })
+  await g.generate({ system: 's', parts: [] })
+  assert.deepEqual(seen, ['a', 'b']) // no second try on a
+  await g.generate({ system: 's', parts: [] })
+  assert.deepEqual(seen, ['a', 'b', 'b']) // a skipped
+  clock = Date.UTC(2026, 11, 4, 8, 1) // after the reset: a is tried again
+  await g.generate({ system: 's', parts: [] })
+  assert.deepEqual(seen.slice(3), ['a', 'b'])
+  // everything used up: says so plainly
+  const all = new GeminiProvider({ key: 'K', models: ['a'], fetchImpl, retryDelayMs: 0, now: () => clock })
+  await assert.rejects(all.generate({ system: 's', parts: [] }), (e) => e.code === 'busy' && /today’s free recipe reading/.test(e.message))
+  await assert.rejects(all.generate({ system: 's', parts: [] }), (e) => e.code === 'busy' && /today’s free recipe reading/.test(e.message))
+})

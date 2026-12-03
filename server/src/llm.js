@@ -8,9 +8,19 @@ import { RESPONSE_SCHEMA } from './recipe.js'
  * A YouTube link goes in as a file_data part; Google reads the video and its audio itself, which is how we
  * hear Telugu, Hindi, Tamil, Kannada and Malayalam without scraping anything.
  */
+/** Google's free daily allowances reset at midnight in California (08:00 UK in winter, 07:00 UTC in summer). */
+export function nextQuotaReset(now) {
+  const hourLA = (t) => +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23' }).format(t)
+  let t = Math.floor(now / 3600000) * 3600000 + 3600000 // next full hour
+  for (let i = 0; i < 26 && hourLA(t) !== 0; i++) t += 3600000
+  return t
+}
+
 export class GeminiProvider {
-  constructor({ key, models, model, timeoutMs = 120000, fetchImpl = fetch, retryDelayMs = 3000 }) {
+  constructor({ key, models, model, timeoutMs = 120000, fetchImpl = fetch, retryDelayMs = 3000, now = () => Date.now() }) {
     this.retryDelayMs = retryDelayMs
+    this.now = now
+    this.spent = new Map() // model -> time its daily free allowance comes back
     this.key = key
     this.models = models || [model]
     this.timeoutMs = timeoutMs
@@ -21,18 +31,25 @@ export class GeminiProvider {
   async generate({ system, parts, history = [], schema = RESPONSE_SCHEMA }) {
     if (!this.configured) throw new HttpError(503, 'not_configured', 'The recipe reader is not switched on yet.')
     let last
-    for (const model of this.models) {
-      // free-tier per-minute limits and "high demand" spikes are short: wait once and retry the same model first
+    const now = this.now()
+    const ready = this.models.filter((m) => !(this.spent.get(m) > now))
+    for (const model of ready) {
+      // a "high demand" spike is short: wait once and retry the same model. Out of quota: straight to the next one.
       for (let attempt = 0; attempt < 2; attempt++) {
         try { return await this.callModel(model, { system, parts, history, schema }) } catch (e) {
           last = e
-          // overloaded / slow / retired / out of quota on this model: retry, then try the next one. Anything else is final.
+          // overloaded / slow / retired / out of quota on this model: retry or try the next one. Anything else is final.
           if (!(e instanceof HttpError) || !['busy', 'timeout', 'llm_unreachable', 'llm_error'].includes(e.code)) throw e
-          const transient = e.code === 'busy' || e.upstream === 503
-          if (!transient || attempt === 1) break
+          // used up for today: skip this model on every read until Google's daily reset
+          if (e.quota === 'day') this.spent.set(model, nextQuotaReset(this.now()))
+          if (e.quota || e.upstream !== 503 || attempt === 1) break
           await new Promise((r) => setTimeout(r, this.retryDelayMs))
         }
       }
+    }
+    // every model has used today's free allowance
+    if (!ready.length || (last?.quota === 'day' && this.models.every((m) => this.spent.get(m) > this.now()))) {
+      throw new HttpError(503, 'busy', 'Yum Yum has used all of today’s free recipe reading from Google. It comes back tomorrow morning; this didn’t use up a recipe.')
     }
     // every model said "high demand": that is Google being busy, not a broken recipe, so say so plainly
     if (last?.upstream === 503) throw new HttpError(503, 'busy', 'Google’s recipe reader is overloaded right now. Try again in a few minutes; this didn’t use up a recipe.')
@@ -95,7 +112,14 @@ export class GeminiProvider {
       if (e?.name === 'TimeoutError' || e?.name === 'AbortError') throw new HttpError(504, 'timeout', 'Reading that took too long. Try again.')
       throw new HttpError(502, 'llm_unreachable', 'The recipe reader could not be reached.')
     }
-    if (res.status === 429) throw new HttpError(503, 'busy', 'Lots of recipes are being read right now. Try again in a few minutes.')
+    if (res.status === 429) {
+      // out of this model's free allowance: for the day ("...PerDay...") or just for this minute
+      const text = await res.text().catch(() => '')
+      const err = new HttpError(503, 'busy', 'Lots of recipes are being read right now. Try again in a few minutes.')
+      err.quota = /PerDay|per day|daily/i.test(text) ? 'day' : 'minute'
+      console.error('gemini quota', model, err.quota)
+      throw err
+    }
     if (!res.ok) {
       const text = await res.text().catch(() => '')
       // never include the key or the raw body in what the phone sees
