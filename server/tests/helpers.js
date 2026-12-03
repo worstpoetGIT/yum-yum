@@ -54,10 +54,10 @@ export class FakeMailer {
 }
 
 let current = null
-export async function makeApp({ provider, fetchPage, igFetch = fakeInstagram(), cfg = {}, mailer = new FakeMailer() } = {}) {
+export async function makeApp({ provider, fetchPage, igFetch = fakeInstagram(), ytFetch, cfg = {}, mailer = new FakeMailer() } = {}) {
   const config = { ...loadConfig({}), deviceDailyLimit: 5, ...cfg }
   const store = new Store(':memory:')
-  const app = await buildApp({ config, store, provider: provider || new FakeProvider(goodRaw()), fetchPage, igFetch, mailer })
+  const app = await buildApp({ config, store, provider: provider || new FakeProvider(goodRaw()), fetchPage, igFetch, ytFetch, mailer })
   const auth = createAuth({ store, mailer, config })
   current = { auth, tokens: {}, users: {} }
   return { app, store, config, mailer, close: async () => { await app.close(); store.close() } }

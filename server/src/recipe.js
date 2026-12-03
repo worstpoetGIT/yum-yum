@@ -17,7 +17,7 @@ export const RESPONSE_SCHEMA = {
     someone_talks: { ...B, description: 'Video: true only if a human voice talks or narrates (background music, song lyrics, humming and sound effects do not count). Written text sources: true.' },
     language_code: { ...S, description: 'ISO 639-1 code of the language actually spoken or written in the source, e.g. te, hi, ta, kn, ml, en' },
     language_name: { ...S, description: 'English name of that language' },
-    title: { ...S, description: 'the dish\'s own name as the source gives it (video title or what the cook calls it, the caption, the page heading, or the note). In English letters; keep the regional name the cook uses, e.g. "Gongura Mutton", "Hyderabadi Hara Chicken Curry". Drop channel names, emojis, hashtags and words like "recipe", "easy", "quick", "restaurant style" unless they are part of the dish\'s name. Never invent a name.' },
+    title: { ...S, description: 'the video\'s own title word for word (a web page: its recipe heading; a note: its own words), keeping every word of the dish\'s name in order, e.g. "Dhaba Style Egg Curry" stays "Dhaba Style Egg Curry". In English letters. Remove only the channel name, emojis, hashtags, the word "recipe", language tags and repeats after "|". Never add, swap or invent words.' },
     base_servings: { ...N, description: 'how many people the quantities below feed' },
     servings_estimated: { ...B, description: 'true if the source never said how many it serves' },
     time_minutes: N,

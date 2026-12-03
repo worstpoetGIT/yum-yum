@@ -7,10 +7,11 @@ import { computeNutrition, matchIngredients } from './nutrition.js'
 import { pickSwatch, validateRecipe } from './recipe.js'
 import { classifyUrl } from './urls.js'
 import { fetchPage as realFetchPage } from './web.js'
+import { fetchVideoInfo } from './youtube.js'
 
 const sha = (s) => createHash('sha256').update(s).digest('hex')
 
-export function createPipeline({ store, provider, config, fetchPage = realFetchPage, igFetch = fetch }) {
+export function createPipeline({ store, provider, config, fetchPage = realFetchPage, igFetch = fetch, ytFetch = fetch }) {
   const system = systemPrompt()
 
   /** Ask the LLM; if the answer breaks a rule, show it the problems once and ask again. */
@@ -66,7 +67,12 @@ export function createPipeline({ store, provider, config, fetchPage = realFetchP
   }
 
   async function sourceParts({ info, caption }) {
-    if (info.type === 'youtube') return { parts: [{ file_data: { file_uri: info.canonical } }, { text: linkInstruction('youtube') }], cacheKey: sha(info.canonical) }
+    if (info.type === 'youtube') {
+      // only asked for when the recipe isn't cached already (no point using quota for a cached read)
+      const meta = store.getCache(sha(info.canonical), config.cacheDays) ? null : await fetchVideoInfo(info.id, config.youtubeKey, ytFetch)
+      const about = meta ? `\n\nThe video's title, exactly as the creator wrote it: ${meta.title}${meta.description.trim() ? `\n\nThe video's description, written by the creator (use its quantities when they match what the cook does; ignore links, sponsors and anything that is not this recipe):\n${meta.description}` : ''}` : ''
+      return { parts: [{ file_data: { file_uri: info.canonical } }, { text: linkInstruction('youtube') + about }], cacheKey: sha(info.canonical) }
+    }
     if (info.type === 'instagram') {
       // pasted by the person (the fallback): use it as given
       if (caption && caption.trim().length >= 20) {

@@ -290,13 +290,13 @@ async function readRecipe(extra = {}, resuming = false) {
     // done with what it was read from: the next note or link starts empty
     if (pending.kind === 'note') { $('#noteText').value = ''; $('#noteServ').value = 4; growNote() }
     if (pending.kind === 'link') $('#url').value = ''
-    if (list.length === 1) return openStomach({ entry: toEntry(list[0]), item: null })
+    if (list.length === 1) return openStomach({ entry: toEntry(list[0]), item: null, fresh: true })
     // a video that teaches several dishes: each one is its own recipe, all saved now (last first, so the list shows
     // them in the video's order), and the first one opens
     let first = null
     for (let i = list.length - 1; i >= 0; i--) first = await data.saveRecipe(toEntry(list[i]))
     haptic('success'); renderHome()
-    openStomach({ entry: structuredClone(first.data), item: first })
+    openStomach({ entry: structuredClone(first.data), item: first, fresh: true })
     toast(`${list.length} dishes in this one: all saved`)
   } catch (e) { forgetRead(); showError(e) }
 }
@@ -411,8 +411,19 @@ function stepText(text) {
     return `<strong>${esc(String(amount))}${named ? '' : ' ' + esc(name)}</strong>`
   })
 }
+// A recipe just read and saved: going back would land on the "how many stomachs" screen, which is done with.
+// So its top button becomes Home, and back (Android's button too) goes straight home.
+const BACK_SVG = $('#rBack').innerHTML
+const HOME_SVG = '<svg viewBox="0 0 30 20"><path class="ln" d="M4.5 10.2C8 7.4 11.6 4.6 15 2.2C18.6 4.7 22.1 7.5 25.6 10.3M7.8 8.2C7.6 11.2 7.7 14.4 8 17.6C12.6 17.9 17.4 17.9 22.1 17.6C22.3 14.5 22.3 11.3 22.1 8.1M13 17.5C12.9 15.6 13 13.8 13.2 12.1C14.5 12 15.8 12 17 12.2C17.1 14 17.1 15.8 17 17.5"/></svg>'
+function recipeNav() {
+  const home = Boolean(cur.fresh && cur.item)
+  if (home) stack = ['home', 'recipe']
+  $('#rBack').innerHTML = home ? HOME_SVG : BACK_SVG
+  $('#rBack').setAttribute('aria-label', home ? 'Home' : 'Back')
+}
 async function openRecipe(how) {
   const e = cur.entry, r = e.recipe
+  recipeNav()
   applyColour($('#recipe'), e)
   $('#rTitle').textContent = r.title; $('#rTitle').style.fontFamily = fontFor(r)
   // long names must fit above the colour button: shrink the type instead of spilling over
@@ -552,7 +563,7 @@ function drawDock() {
 }
 async function saveCurrent() {
   cur.item = await data.saveRecipe(cur.entry)
-  haptic('success'); toast('Saved'); drawDock(); renderHome()
+  haptic('success'); toast('Saved'); drawDock(); renderHome(); if ($('.screen.on')?.id === 'recipe') recipeNav()
 }
 async function addLines(lines) {
   if (!cur.item) await saveCurrent() // the grocery list points at a saved recipe

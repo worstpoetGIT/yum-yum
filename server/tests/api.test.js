@@ -445,3 +445,37 @@ test('a single dish still comes back as one recipe, in both fields', async () =>
   assert.equal(b.recipes[0].title, b.recipe.title)
   await t.close()
 })
+
+// ---- the video's own title and description (YouTube Data API, the person's own key)
+test('with a YouTube key, the real title and description go to the reader; the key never does', async () => {
+  const p = new FakeProvider(goodRaw())
+  const asked = []
+  const ytFetch = async (url) => { asked.push(url); return { ok: true, json: async () => ({ items: [{ snippet: { title: 'Dhaba Style Egg Curry | ఎగ్ కర్రీ #shorts', description: 'Ingredients: 4 eggs, 2 onions' } }] }) } }
+  const t = await makeApp({ provider: p, ytFetch, cfg: { youtubeKey: 'YTKEY123' } })
+  assert.equal((await post(t.app, '/v1/recipe/link', { url: YT })).statusCode, 200)
+  assert.match(asked[0], /videos\?part=snippet&id=dQw4w9WgXcQ&key=YTKEY123/)
+  const text = p.calls[0].parts.at(-1).text
+  assert.match(text, /exactly as the creator wrote it: Dhaba Style Egg Curry \| ఎగ్ కర్రీ #shorts/)
+  assert.match(text, /Ingredients: 4 eggs, 2 onions/)
+  assert.ok(!JSON.stringify(p.calls).includes('YTKEY123'))
+  // cached next time: YouTube isn't asked again
+  await post(t.app, '/v1/recipe/link', { url: YT }, H('device-two-2222'))
+  assert.equal(asked.length, 1)
+  await t.close()
+})
+
+test('a bad or missing YouTube key never stops a read', async () => {
+  for (const ytFetch of [async () => ({ ok: false, status: 400, json: async () => ({}) }), async () => { throw new Error('down') }]) {
+    const p = new FakeProvider(goodRaw())
+    const t = await makeApp({ provider: p, ytFetch, cfg: { youtubeKey: 'BAD' } })
+    assert.equal((await post(t.app, '/v1/recipe/link', { url: YT })).statusCode, 200)
+    assert.doesNotMatch(p.calls[0].parts.at(-1).text, /creator wrote/)
+    await t.close()
+  }
+  const p = new FakeProvider(goodRaw())
+  let called = false
+  const t = await makeApp({ provider: p, ytFetch: async () => { called = true } })
+  assert.equal((await post(t.app, '/v1/recipe/link', { url: YT })).statusCode, 200)
+  assert.equal(called, false) // no key: YouTube is never asked
+  await t.close()
+})
