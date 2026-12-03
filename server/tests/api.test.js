@@ -525,3 +525,35 @@ test('used-up models are remembered across a restart (kept in the database)', as
   assert.equal(store.spentModels(Date.UTC(2026, 11, 4, 8, 1)).size, 0)
   store.close()
 })
+
+// ---- Groq: the backup for text-only work
+test('Gemini schema becomes standard JSON Schema for Groq', async () => {
+  const { toJsonSchema } = await import('../src/groq.js')
+  const { RESPONSE_SCHEMA } = await import('../src/recipe.js')
+  const j = toJsonSchema(RESPONSE_SCHEMA)
+  assert.equal(j.type, 'object')
+  assert.equal(j.properties.ingredients.type, 'array')
+  assert.equal(j.properties.ingredients.items.properties.qty.type, 'number')
+  assert.ok(!('propertyOrdering' in j))
+  assert.ok(j.required.includes('steps'))
+})
+
+test('when Gemini is busy, a text read goes to Groq; a video never does', async () => {
+  const { GroqProvider, FallbackProvider } = await import('../src/groq.js')
+  const sent = []
+  const groqFetch = async (url, init) => { sent.push(JSON.parse(init.body)); return { status: 200, ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(goodRaw()) } }] }) } }
+  const groq = new GroqProvider({ key: 'GSK', models: ['m1'], fetchImpl: groqFetch })
+  const busyGemini = { configured: true, async generate() { const e = new HttpError(503, 'busy', 'busy'); throw e } }
+  const p = new FallbackProvider(busyGemini, groq)
+  const out = await p.generate({ system: 'S', parts: [{ text: 'a note' }], history: [{ role: 'model', parts: [{ text: '{}' }] }, { role: 'user', parts: [{ text: 'fix it' }] }], schema: { type: 'OBJECT', properties: { a: { type: 'STRING' } } } })
+  assert.equal(out.title, 'Egg Curry')
+  assert.deepEqual(sent[0].messages.map((m) => m.role), ['system', 'user', 'assistant', 'user'])
+  assert.equal(sent[0].response_format.json_schema.schema.properties.a.type, 'string')
+  // a video: Gemini's error stands, Groq is never asked
+  await assert.rejects(p.generate({ system: 'S', parts: [{ file_data: { file_uri: 'https://www.youtube.com/watch?v=x' } }, { text: 'watch' }] }), { code: 'busy' })
+  assert.equal(sent.length, 1)
+  // a content problem (blocked) is final, not a reason to ask someone else
+  const blocked = new FallbackProvider({ configured: true, async generate() { throw new HttpError(422, 'blocked', 'no') } }, groq)
+  await assert.rejects(blocked.generate({ system: 'S', parts: [{ text: 'x' }] }), { code: 'blocked' })
+  assert.equal(sent.length, 1)
+})

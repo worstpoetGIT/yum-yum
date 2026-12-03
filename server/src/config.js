@@ -8,7 +8,9 @@ export function loadConfig(env = process.env) {
     host: env.HOST || '0.0.0.0',
     dbPath: env.DB_PATH || './data/yumyum.db',
     geminiKey: env.GEMINI_API_KEY || '',
-    youtubeKey: env.YOUTUBE_API_KEY || '', // optional: the video's real title and description (YouTube Data API)
+    youtubeKey: env.YOUTUBE_API_KEY || '',
+    groqKey: env.GROQ_API_KEY || '', // optional backup for text-only reads (notes, web pages, nutrition) when Gemini is busy
+    groqModels: (env.GROQ_MODELS || 'openai/gpt-oss-120b,qwen/qwen3.8-27b').split(',').map((m) => m.trim()).filter(Boolean), // optional: the video's real title and description (YouTube Data API)
     // tried in order: when one is overloaded, slow or retired the next one answers. Google renames models often,
     // so check the model list for your key when deploying (GET /v1beta/models).
     geminiModels: (env.GEMINI_MODELS || env.GEMINI_MODEL || 'gemini-3.5-flash,gemini-3.6-flash,gemini-3-flash-preview,gemini-3.8-flash,gemini-3.7-flash,gemini-3.1-flash-lite,gemini-3.5-flash-lite').split(',').map((m) => m.trim()).filter(Boolean),
