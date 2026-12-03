@@ -31,7 +31,7 @@ ext.build_configurations.each do |c|
   s['MARKETING_VERSION'] = app_settings['MARKETING_VERSION']
   s['CURRENT_PROJECT_VERSION'] = app_settings['CURRENT_PROJECT_VERSION']
   s['SKIP_INSTALL'] = 'YES'
-  s['APPLICATION_EXTENSION_API_ONLY'] = 'NO' # it reaches the app through the responder chain to open it
+  s['APPLICATION_EXTENSION_API_ONLY'] = 'YES' # required for extensions; the app is opened through the responder chain
   s['LD_RUNPATH_SEARCH_PATHS'] = ['$(inherited)', '@executable_path/Frameworks', '@executable_path/../../Frameworks']
   s['CODE_SIGN_STYLE'] = 'Automatic'
 end

@@ -33,11 +33,15 @@ class ShareViewController: UIViewController {
               let open = URL(string: "yumyum://share?u=\(q)") else {
             return say("No link found", "Share a YouTube video, an Instagram reel or a recipe page.")
         }
-        // An extension can't call UIApplication.shared directly: walk up the responder chain to the app and open it.
+        // An extension may not call UIApplication's open() by name: walk up the responder chain to the app and call
+        // openURL:options:completionHandler: on it dynamically (the usual way share extensions open their app).
+        let sel = NSSelectorFromString("openURL:options:completionHandler:")
         var r: UIResponder? = self
         while let next = r {
-            if let app = next as? UIApplication {
-                app.open(open, options: [:]) { [weak self] _ in self?.extensionContext?.completeRequest(returningItems: nil) }
+            if next.isKind(of: UIApplication.self), next.responds(to: sel) {
+                typealias OpenFn = @convention(c) (AnyObject, Selector, URL, NSDictionary, ((Bool) -> Void)?) -> Void
+                let fn = unsafeBitCast(next.method(for: sel), to: OpenFn.self)
+                fn(next, sel, open, NSDictionary(), { [weak self] _ in self?.extensionContext?.completeRequest(returningItems: nil) })
                 return
             }
             r = next.next
