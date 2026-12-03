@@ -80,7 +80,7 @@ textarea.note{width:100%;min-height:42vh;overflow:hidden;border-radius:24px;bord
 .cta.ghost{background:transparent;color:var(--ink);border:1.2px solid var(--line)}
 .btn2{border:1.2px solid var(--line);border-radius:99px;padding:8px 16px;font-size:16px;white-space:nowrap}
 .cta[disabled],.btn2[disabled]{opacity:.45}
-.dock{position:absolute;left:0;right:0;bottom:0;padding:16px 22px calc(var(--sab) + 18px);background:linear-gradient(transparent,var(--paper) 38%);z-index:4}
+.dock{position:absolute;left:0;right:0;bottom:0;padding:16px 22px calc(var(--sab) + 18px);background:linear-gradient(transparent,var(--paper) 14px);z-index:4}
 
 /* chips */
 .chips{display:flex;gap:8px;overflow-x:auto;margin:14px -22px 18px;padding:0 22px;scrollbar-width:none}
@@ -200,10 +200,17 @@ details.danger{margin-top:14px}details.danger summary{color:var(--danger);cursor
 .acts{margin:4px 0 6px}
 .btn-add{display:inline-flex;align-items:center;gap:8px;font-size:16px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;padding:4px 0}
 .btn-add svg{width:16px;height:16px}
-.ings{display:flex;flex-direction:column;--skp:var(--paper)}
-.ing{display:flex;align-items:center;gap:12px;padding:6px 0;min-height:62px}
-.ing svg.d{width:50px;height:50px;flex:none}
-.ing .txt{flex:1;min-width:0;font-size:19px;line-height:1.25}
+/* the ingredient ring: cards on a tilted wheel (the Endurance from slightly above); swipe and every card travels left */
+.ring{position:relative;height:240px;margin:6px -22px 0;touch-action:pan-y;user-select:none;-webkit-user-select:none;perspective:900px;--skp:var(--paper)}
+.ing{position:absolute;left:50%;top:18px;width:148px;height:198px;margin-left:-74px;border:1.3px solid var(--line);border-radius:22px;background:var(--paper);
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:14px 10px 12px;text-align:center;will-change:transform;backface-visibility:hidden;overflow:hidden}
+/* cards stay solid (no seeing through them); the far ones fade into the paper instead */
+.ing::after{content:"";position:absolute;inset:0;background:var(--paper);opacity:var(--fade,0);pointer-events:none;border-radius:inherit}
+.ing.front{border-color:var(--acc)}
+.ing svg.d{width:58px;height:58px;flex:none}
+.ing .txt{font-size:16.5px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.ing .txt .q{display:block;margin:0 auto 3px;width:fit-content}
+.ringPos{text-align:center;font-size:14px;color:var(--muted);margin-top:2px}
 .q{display:inline;font-weight:600;border-bottom:1px dashed var(--line);padding:0 1px}
 .q.est::after{content:" ≈";color:var(--muted);font-weight:400}
 .q input{width:78px;border:0;border-bottom:1.5px solid var(--acc);background:none;font:inherit;font-weight:600;outline:0;padding:0}

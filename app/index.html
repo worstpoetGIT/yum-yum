@@ -190,11 +190,12 @@
     </div>
     <div class="servRow"><h3>Ingredients</h3><button class="servPill" id="servPill"></button></div>
     <div class="acts"><button class="btn-add" id="addAll"><svg viewBox="0 0 24 24"><path class="ln" d="M12 5v14M5 12h14"/></svg>Add all to the grocery list</button></div>
-    <div class="ings" id="ings"></div>
-    <p class="hint">Tap an amount to change it. ≈ means estimated: the source never said.</p>
-    <div class="nutri" id="nutri"></div>
+    <div class="ring" id="ings" aria-roledescription="carousel"></div>
+    <div class="ringPos" id="ringPos"></div>
+    <p class="hint">Swipe to turn the ring. Tap an amount to change it. ≈ means estimated: the source never said.</p>
     <h3 class="stepsH">Instructions</h3>
     <ol class="stepsList" id="stepsList"></ol>
+    <div class="nutri" id="nutri"></div>
     <div class="recipeFoot" id="recipeFoot"></div>
   </div>
   <div class="dock" id="recipeDock"><button class="cta" id="saveRecipe">Save recipe</button></div>
