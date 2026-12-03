@@ -212,6 +212,15 @@ details.danger{margin-top:14px}details.danger summary{color:var(--danger);cursor
 .ing .txt{font-size:16.5px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .ing .txt .q{display:block;margin:0 auto 3px;width:fit-content}
 .ringPos{text-align:center;font-size:14px;color:var(--muted);margin-top:2px}
+/* the nutrition wheel: same cards, a number instead of a picture */
+.nutriSec{margin-top:30px}
+.nut .lab{font-size:17px;line-height:1.2}
+.nut .big{font-size:40px;font-weight:500;line-height:1;margin-top:auto}
+.nut .big small{font-size:17px;font-weight:400;margin-left:2px}
+.nut .sub{font-size:13.5px;color:var(--muted);line-height:1.3;margin-top:auto}
+.nut .bar{display:block;width:82%;height:6px;border-radius:3px;background:var(--hair);overflow:hidden;margin:8px auto 0}
+.nut .bar b{display:block;height:100%;background:var(--acc);border-radius:3px}
+.nut.note .sub{font-size:13.5px;margin:auto 0;color:var(--ink)}
 .q{display:inline;font-weight:600;border-bottom:1px dashed var(--line);padding:0 1px}
 .q.est::after{content:" ≈";color:var(--muted);font-weight:400}
 .q input{width:78px;border:0;border-bottom:1.5px solid var(--acc);background:none;font:inherit;font-weight:600;outline:0;padding:0}

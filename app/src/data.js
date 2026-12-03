@@ -87,6 +87,18 @@ export async function addManual(name) {
 }
 export const toggleShop = (item) => write(item.scope, 'shop_item', item.id, { ...item.data, done: !item.data.done, doneBy: item.data.done ? null : myName() })
 export const removeShop = (item) => write(item.scope, 'shop_item', item.id, null, true)
+/** Undo adding one recipe ingredient: drop its share of the line, and the whole line when nothing else is left on it. */
+export async function removeFromShop(recipeId, key) {
+  const id = `${recipeId}|${key}`
+  for (const it of await shopItems()) {
+    if (it.data.src?.[id] == null) continue
+    const src = { ...it.data.src }; delete src[id]
+    if (!Object.keys(src).length) { await removeShop(it); continue }
+    const from = { ...(it.data.from || {}) }
+    if (!Object.keys(src).some((k) => k.startsWith(recipeId + '|'))) delete from[recipeId]
+    await write(it.scope, 'shop_item', it.id, { ...it.data, src, from, qty: Object.values(src).reduce((a, b) => a + b, 0) })
+  }
+}
 export async function inShop(recipeId, key) {
   return (await shopItems()).some((i) => Object.keys(i.data.src || {}).some((k) => k === `${recipeId}|${key}`))
 }

@@ -453,17 +453,17 @@ async function openRecipe(how) {
   $('#crumbTxt').textContent = [r.cuisine, r.category].filter(Boolean).join(' • ')
   $('#timePill').innerHTML = `<svg viewBox="0 0 24 24"><circle class="ln" cx="12" cy="12" r="8.5"/><path class="ln" d="M12 7.5V12l3 2"/></svg>${fmtTime(r.time_minutes)}`
   $('#heroIc').innerHTML = cover(r)
-  if (how !== 'back') ring.reset() // a newly opened recipe starts at its first ingredient
+  if (how !== 'back') { ring.reset(); nutRing.reset() } // a newly opened recipe starts at its first card
   await drawRecipe(); if (how === 'back') show('recipe', false, 'back'); else { show('recipe'); $('#recipe .scroll').scrollTop = 0 }
-  requestAnimationFrame(() => ring.layout()) // now the ring has its real width
+  requestAnimationFrame(() => { ring.layout(); nutRing.layout() }) // now the wheels have their real width
 }
 // ---------- the ingredient ring
 // Cards sit on a wheel seen slightly from above: the front card is big and bright, the ones round the back small,
 // dim and higher up. Dragging turns the wheel (every card travels left on a leftward swipe), it keeps turning a little
 // when let go, then settles with one card facing you.
-const ring = (() => {
+function makeRing(id, posId) {
   let angle = 0, vel = 0, raf = 0, drag = null, moved = false
-  const el = () => $('#ings'), cards = () => $$('#ings .ing'), count = () => cards().length
+  const el = () => $('#' + id), cards = () => $$('#' + id + ' .ing'), count = () => cards().length
   const step = () => (Math.PI * 2) / Math.max(count(), 1)
   const front = () => { const n = count(); return n ? ((Math.round(-angle / step()) % n) + n) % n : 0 }
   function layout() {
@@ -480,7 +480,7 @@ const ring = (() => {
     })
     const f = front()
     cards().forEach((c, i) => c.classList.toggle('front', i === f))
-    $('#ringPos').textContent = n > 1 ? `${f + 1} of ${n}` : ''
+    $('#' + posId).textContent = n > 1 ? `${f + 1} of ${n}` : ''
   }
   function settle() {
     cancelAnimationFrame(raf)
@@ -526,8 +526,9 @@ const ring = (() => {
     addEventListener('resize', () => layout())
   }
   return { layout, to, front, bind, reset() { angle = 0; vel = 0; cancelAnimationFrame(raf) } }
-})()
-ring.bind()
+}
+const ring = makeRing('ings', 'ringPos'), nutRing = makeRing('nutRing', 'nutPos')
+ring.bind(); nutRing.bind()
 
 async function drawRecipe() {
   const e = cur.entry, r = e.recipe, rid = cur.item?.id || 'new'
@@ -536,10 +537,15 @@ async function drawRecipe() {
   const inList = await Promise.all(r.ingredients.map((g) => (cur.item ? data.inShop(rid, g.key) : false)))
   $('#ings').innerHTML = r.ingredients.map((g, i) => `<div class="ing" data-i="${i}"><svg class="d" viewBox="0 0 64 64">${sk(ingredientIcon(g.name))}</svg>
     <div class="txt"><button class="q ${g.estimated ? 'est' : ''}" data-k="${esc(g.key)}"><span>${esc(amountOf(g))}</span></button>${esc(g.name)}</div>
-    <button class="plus ${inList[i] ? 'on' : ''}" data-k="${esc(g.key)}" aria-label="Add ${esc(g.name)} to the grocery list">${inList[i] ? '✓' : '+'}</button></div>`).join('')
+    <button class="plus ${inList[i] ? 'on' : ''}" data-k="${esc(g.key)}" aria-label="${inList[i] ? 'Take ' + esc(g.name) + ' off' : 'Add ' + esc(g.name) + ' to'} the grocery list">${inList[i] ? '✓' : '+'}</button></div>`).join('')
   // a card round the back is brought to the front first; its buttons work once it faces you
   const atFront = (b) => Number(b.closest('.ing').dataset.i) === ring.front()
-  $$('#ings .plus').forEach((b) => (b.onclick = async () => { if (!atFront(b)) return ring.to(+b.closest('.ing').dataset.i); haptic(); await addLines(r.ingredients.filter((g) => g.key === b.dataset.k)); drawRecipe() }))
+  $$('#ings .plus').forEach((b) => (b.onclick = async () => {
+    if (!atFront(b)) return ring.to(+b.closest('.ing').dataset.i)
+    if (b.classList.contains('on')) { await data.removeFromShop(cur.item.id, b.dataset.k); haptic('light'); toast('Taken off the grocery list'); updBadge() } // tap ✓ again: undo
+    else { haptic(); await addLines(r.ingredients.filter((g) => g.key === b.dataset.k)) }
+    drawRecipe()
+  }))
   $$('#ings .q').forEach((b) => (b.onclick = () => (atFront(b) ? editAmount(b) : ring.to(+b.closest('.ing').dataset.i))))
   $$('#ings .ing').forEach((c) => c.addEventListener('click', (ev) => { if (!ev.target.closest('button')) ring.to(+c.dataset.i) }))
   ring.layout()
@@ -639,17 +645,24 @@ function editAmount(b) {
 }
 const DV = { protein_g: 50, carbs_g: 275, fat_g: 78, fibre_g: 28, sugar_g: 50, sat_fat_g: 20 }
 function drawNutrition() {
-  const n = cur.entry.recipe.nutrition
-  if (!n) { $('#nutri').innerHTML = '<div class="nHead"><h3>Nutrition</h3></div><p class="hint">Not available for this recipe.</p>'; return }
+  const n = cur.entry.recipe.nutrition, r = cur.entry.recipe
+  $('#nutNone').hidden = Boolean(n); $('#nutRing').hidden = !n; $('#nutPos').hidden = !n
+  if (!n) { $('#nutRing').innerHTML = ''; return }
   const p = n.per_serving
-  const row = (l, k) => `<div class="nrow"><span>${l}</span><i><b style="width:${Math.min(100, Math.round((p[k] / DV[k]) * 100))}%"></b></i><span>${p[k]} g</span></div>`
-  const mini = (l, v, u) => `<span>${l}<b>${v} ${u}</b></span>`
-  const r = cur.entry.recipe
-  $('#nutri').innerHTML = `<div class="nHead"><h3>Nutrition</h3><span class="est">per serving</span></div>
-    <div class="kcal"><b>${p.kcal}</b><span>kcal per stomach</span></div>
-    ${row('Protein', 'protein_g')}${row('Carbs', 'carbs_g')}${row('Fat', 'fat_g')}${row('Sat. fat', 'sat_fat_g')}${row('Fibre', 'fibre_g')}${row('Sugar', 'sugar_g')}
-    <div class="mini">${mini('Sodium', p.sodium_mg, 'mg')}${mini('Potassium', p.potassium_mg, 'mg')}${mini('Calcium', p.calcium_mg, 'mg')}${mini('Iron', p.iron_mg, 'mg')}${mini('Vitamin A', p.vit_a_ug, 'µg')}${mini('Vitamin C', p.vit_c_mg, 'mg')}${mini('Cholesterol', p.cholesterol_mg, 'mg')}</div>
-    <p class="hint" style="margin-bottom:0">One serving = one stomach = the whole dish ÷ ${r.base_servings}${r.servings_estimated ? ' (estimated)' : ''}. ${stomWord(cur.entry.stomachs)}: about ${Math.round(p.kcal * cur.entry.stomachs).toLocaleString()} kcal in total. From ${esc(n.source)}, ${n.coverage_pct}% of the ingredients matched. A guide, not medical advice.</p>`
+  const card = (i, cls, inner) => `<div class="ing nut ${cls}" data-i="${i}">${inner}</div>`
+  const cards = [
+    `<span class="lab">Energy</span><span class="big">${p.kcal}<small>kcal</small></span><span class="sub">${stomWord(cur.entry.stomachs)}: about ${Math.round(p.kcal * cur.entry.stomachs).toLocaleString()} kcal in all</span>`,
+    ...[['Protein', 'protein_g'], ['Carbs', 'carbs_g'], ['Fat', 'fat_g'], ['Sat. fat', 'sat_fat_g'], ['Fibre', 'fibre_g'], ['Sugar', 'sugar_g']].map(([l, k]) => {
+      const pct = Math.round((p[k] / DV[k]) * 100)
+      return `<span class="lab">${l}</span><span class="big">${p[k]}<small>g</small></span><span class="sub">${pct}% of a day<i class="bar"><b style="width:${Math.min(100, pct)}%"></b></i></span>`
+    }),
+    ...[['Sodium', p.sodium_mg, 'mg'], ['Potassium', p.potassium_mg, 'mg'], ['Calcium', p.calcium_mg, 'mg'], ['Iron', p.iron_mg, 'mg'], ['Vitamin A', p.vit_a_ug, 'µg'], ['Vitamin C', p.vit_c_mg, 'mg'], ['Cholesterol', p.cholesterol_mg, 'mg']]
+      .filter(([, v]) => v != null).map(([l, v, u]) => `<span class="lab">${l}</span><span class="big">${v}<small>${u}</small></span><span class="sub"></span>`),
+  ].map((inner, i) => card(i, '', inner))
+  cards.push(card(cards.length, 'note', `<span class="sub">One stomach = the whole dish ÷ ${r.base_servings}${r.servings_estimated ? ' (estimated)' : ''}. From ${esc(n.source)}, ${n.coverage_pct}% of the ingredients matched. A guide, not medical advice.</span>`))
+  $('#nutRing').innerHTML = cards.join('')
+  $$('#nutRing .ing').forEach((c) => c.addEventListener('click', () => nutRing.to(+c.dataset.i)))
+  nutRing.layout()
 }
 function drawDock() {
   const fam = data.family()
