@@ -122,7 +122,7 @@ document.addEventListener('touchmove', (e) => {
   e.preventDefault() // a sideways swipe doesn't scroll the page too
   const edge = (dx > 0 && sw.i === 0) || (dx < 0 && sw.i === TABS.length - 1) // nothing further that way: just give a little
   sw.dx = dx
-  sw.el.style.transition = 'none'; sw.el.style.transform = `translateX(${(edge ? dx * 0.15 : dx * 0.95).toFixed(1)}px)`
+  sw.el.style.transition = 'none'; sw.el.style.transform = `translateX(${(edge ? dx * 0.15 : dx * 1.05).toFixed(1)}px)`
 }, { passive: false })
 const swEnd = () => {
   if (!sw || sw.axis !== 'x') { sw = null; return }
