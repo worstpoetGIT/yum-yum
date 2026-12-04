@@ -8,7 +8,8 @@ number of stomachs (decimals included). Open-source, built for the Yum Yum phone
 | Input | How |
 |---|---|
 | YouTube link | the public URL goes straight to Gemini as a `file_data` part. Google reads the video and hears the audio itself (English, Telugu, Hindi, Tamil, Kannada, Malayalam). No scraping, no transcripts downloaded by us. |
-| Instagram link | Instagram does not let apps read reels. The app sends the link **and the caption** (share sheet / paste). Without a caption the API answers `needs_caption`. |
+| Instagram link | Instagram does not let apps open reels. The server reads the public caption from the reel's embed page; a caption with no recipe answers `reel_no_recipe`, and the app offers to send the video file instead. A pasted caption still works. |
+| Video file | `POST /v1/recipe/video` (raw `video/*` body, 250 MB and 10 minutes at most): uploaded to Gemini's file API, read like a YouTube video, then deleted. |
 | Web page | normal public fetch (SSRF-guarded, 2 MB cap), schema.org JSON-LD preferred, readable text otherwise. |
 | Typed note | English only for now (`note_not_english` otherwise). |
 
@@ -27,7 +28,10 @@ Everything except `/v1/health` and the two sign-in routes needs `Authorization: 
 - `POST /v1/auth/logout`, `GET /v1/me` (user, families, quota), `DELETE /v1/account {confirm: email}`
 
 **Recipes**
-- `POST /v1/recipe/link {url, caption?, used?}`, `POST /v1/recipe/note {text, makes?, used?}`, `GET /v1/quota`
+- `POST /v1/recipe/link {url, caption?, used?}`, `POST /v1/recipe/note {text, makes?, used?}`, `POST /v1/recipe/video`, `GET /v1/quota`
+- `GET /v1/recipe/job/:rid`: the result of a read that was still running when the phone locked
+- `POST /v1/recipe/nutrition` (an edited recipe), `POST /v1/recipe/pictures` (dish pictures for older recipes); neither uses quota
+- a video that teaches several dishes answers `recipes: [...]`, one recipe per dish, for one quota slot
 
 **Families** (share recipes, collections and one shopping list)
 - `GET/POST /v1/households`, `PATCH /v1/households/:id {name}` (owner), `POST /v1/households/:id/invite` -> 8-letter code (7 days, 5 uses)
@@ -41,7 +45,7 @@ Everything except `/v1/health` and the two sign-in routes needs `Authorization: 
 Errors: `{error: {code, message, ...}}`.
 
 ## Limits (free tier is shared by everybody)
-- fresh recipes per account per day: `USER_DAILY_LIMIT` (20); whole server per day: `GLOBAL_DAILY_LIMIT` (150);
+- fresh recipes per account per day: `USER_DAILY_LIMIT` (50); whole server per day: `GLOBAL_DAILY_LIMIT` (150);
 - sign-in: 3 codes per email per 15 min, 10 per IP per hour, 5 guesses per code, codes live 10 minutes;
 - recipes for the same link are cached for `CACHE_DAYS` (60) and served to anybody for free;
 - Gemini free tier: at most 8 hours of YouTube video per day, public videos only (check current limits in the Gemini docs).
@@ -50,10 +54,10 @@ Errors: `{error: {code, message, ...}}`.
 ```
 npm install
 GEMINI_API_KEY=... npm start        # PORT 8090, DB ./data/yumyum.db
-npm test                            # 58 tests, no network, no key needed
+npm test                            # 89 tests, no network, no key needed
 ```
-Environment: `PORT HOST DB_PATH GEMINI_API_KEY GEMINI_MODELS CODE_SECRET SMTP_URL MAIL_FROM SESSION_DAYS USER_DAILY_LIMIT DEVICE_DAILY_LIMIT GLOBAL_DAILY_LIMIT CACHE_DAYS MAX_NOTE_CHARS LLM_TIMEOUT_MS TRUST_PROXY`.
-`GEMINI_MODELS` is a comma list tried in order (default `gemini-3.5-flash,gemini-3.6-flash,gemini-3.1-flash-lite`, all confirmed on a real key on 2026-11-29: about 30 s for a full recipe on 3.5-flash). When one is overloaded, slow or retired the next answers. Google retires models quickly (2.5-flash already refuses new keys), so re-check `GET /v1beta/models` when deploying.
+Environment: `PORT HOST DB_PATH GEMINI_API_KEY GEMINI_MODELS GROQ_API_KEY GROQ_MODELS YOUTUBE_API_KEY CODE_SECRET SMTP_URL MAIL_FROM SESSION_DAYS USER_DAILY_LIMIT DEVICE_DAILY_LIMIT GLOBAL_DAILY_LIMIT CACHE_DAYS MAX_NOTE_CHARS LLM_TIMEOUT_MS TRUST_PROXY`.
+`GEMINI_MODELS` is a comma list tried in order (default `gemini-3.5-flash,gemini-3.6-flash,gemini-3-flash-preview,gemini-3.8-flash,gemini-3.7-flash,gemini-3.1-flash-lite,gemini-3.5-flash-lite`). When one is overloaded, slow, out of its daily free quota or retired, the next answers. Optional: `GROQ_API_KEY` (+ `GROQ_MODELS`, default `openai/gpt-oss-120b`) is a text-only backup for notes, web pages and nutrition matching, never for videos; `YOUTUBE_API_KEY` adds the video's real title and description from the YouTube Data API. Google retires models quickly (2.5-flash already refuses new keys), so re-check `GET /v1beta/models` when deploying.
 
 ## Nutrition
 Calories and nutrients come from USDA FoodData Central (public domain), bundled as `nutrition/usda-foods.json` (8,146 foods, per 100 g).
