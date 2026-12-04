@@ -229,7 +229,7 @@ new MutationObserver(() => {
   const els = $$('#stepsBox .stp'), on = els.filter((x) => x.classList.contains('on')).length
   $('#cooker').dataset.lvl = els.length > 1 ? String(Math.max(1, Math.round(1 + (on - 1) * 3 / (els.length - 1)))) : '1'
 }).observe($('#stepsBox'), { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
-const ERR_TITLE = { language_not_supported: 'Language not detected', needs_caption: 'Instagram needs the caption', reel_no_recipe: 'No recipe in this reel', instagram_private: 'Can’t open that reel', instagram_unreachable: 'Instagram didn’t answer', daily_limit: 'That’s today’s recipes', busy_today: 'Busy today', busy: 'Busy right now', youtube_clip: 'Clips can’t be read', offline: 'No connection', not_a_recipe: 'No recipe found', note_not_english: 'English only, for now' }
+const ERR_TITLE = { already_saved: 'Already saved', language_not_supported: 'Language not detected', needs_caption: 'Instagram needs the caption', reel_no_recipe: 'No recipe in this reel', instagram_private: 'Can’t open that reel', instagram_unreachable: 'Instagram didn’t answer', daily_limit: 'That’s today’s recipes', busy_today: 'Busy today', busy: 'Busy right now', youtube_clip: 'Clips can’t be read', offline: 'No connection', not_a_recipe: 'No recipe found', note_not_english: 'English only, for now' }
 function showError(e) {
   clearInterval(loadingSteps.t)
   $('#errTitle').textContent = ERR_TITLE[e.code] || 'Something went wrong'
@@ -305,7 +305,24 @@ async function readRecipe(extra = {}, resuming = false) {
   reading = true
   try { await readRecipeOnce(extra, resuming) } finally { reading = false }
 }
+/** One key per recipe source, however the link was copied: a YouTube video by its id (watch, youtu.be, shorts, live),
+ * an Instagram post by its code, a web page without tracking bits, #fragment or trailing slash. */
+function linkKey(url) {
+  let u; try { u = new URL(String(url).trim()) } catch { return String(url || '').trim().toLowerCase() }
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '')
+  if (host === 'youtu.be') return 'yt:' + u.pathname.split('/')[1]
+  if (host.endsWith('youtube.com')) return 'yt:' + (u.searchParams.get('v') || u.pathname.match(/\/(?:shorts|live|embed)\/([^/?#]+)/)?.[1] || u.pathname)
+  if (host.endsWith('instagram.com')) { const c = u.pathname.match(/\/(?:reels?|p|tv)\/([^/?#]+)/)?.[1]; if (c) return 'ig:' + c }
+  for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$|igsh|si$|ref$|feature$)/i.test(k)) u.searchParams.delete(k)
+  return host + u.pathname.replace(/\/+$/, '') + (u.searchParams.toString() ? '?' + u.searchParams : '')
+}
+const alreadySaved = async (url) => { const k = linkKey(url); return (await data.recipes()).some((i) => i.data.source_url && linkKey(i.data.source_url) === k) }
 async function readRecipeOnce(extra, resuming) {
+  // a link already in the recipes is refused outright: no second copy, no read spent
+  if (pending.kind === 'link' && !extra.caption && await alreadySaved(pending.url)) {
+    forgetRead(); $('#url').value = ''; haptic('medium')
+    return showError({ code: 'already_saved', message: 'Recipe is already saved, so I don’t want to save a duplicate.' })
+  }
   loadingSteps(pending.kind); show('loading')
   if (!resuming) pending.rid = rid() // a new id for every read asked for (a retry after an error is a new read)
   rememberRead(extra)
