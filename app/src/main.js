@@ -118,40 +118,6 @@ function flashTabs(ms = 1600) {
   clearTimeout(flashTabs.t); flashTabs.t = setTimeout(() => bar.classList.remove('show'), ms)
 }
 document.addEventListener('scroll', (e) => { if (e.target?.closest?.('.screen.on')) flashTabs() }, true)
-// swipe left or right on a main page: the next or previous of Home, Recipes, Grocery list, Family. The page follows
-// the finger; a short or slow drag springs back. Not inside a text box, the filter chips, or with a sheet open.
-let sw = null
-document.addEventListener('touchstart', (e) => {
-  const cur = $('.screen.on')?.id
-  sw = null
-  if (!TABS.includes(cur) || e.touches.length > 1 || $('.sheet.on')) return
-  if (e.target.closest('input, textarea, select, .chips, .ring, .handbox')) return
-  const t = e.touches[0]; sw = { x: t.clientX, y: t.clientY, t: performance.now(), axis: null, el: $('.screen.on'), i: TABS.indexOf(cur), dx: 0 }
-}, { passive: true })
-document.addEventListener('touchmove', (e) => {
-  if (!sw) return
-  const t = e.touches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y
-  if (!sw.axis) { if (Math.hypot(dx, dy) < 10) return; sw.axis = Math.abs(dx) > Math.abs(dy) * 1.3 ? 'x' : 'y' }
-  if (sw.axis !== 'x') return
-  e.preventDefault() // a sideways swipe doesn't scroll the page too
-  const edge = (dx > 0 && sw.i === 0) || (dx < 0 && sw.i === TABS.length - 1) // nothing further that way: just give a little
-  sw.dx = dx
-  sw.el.style.transition = 'none'; sw.el.style.transform = `translateX(${(edge ? dx * 0.15 : dx * 0.5).toFixed(1)}px)`
-}, { passive: false })
-const swEnd = () => {
-  if (!sw || sw.axis !== 'x') { sw = null; return }
-  const { dx, el, i, t } = sw; sw = null
-  const fast = Math.abs(dx) / Math.max(performance.now() - t, 1) > 0.45
-  const to = i + (dx < 0 ? 1 : -1)
-  if ((Math.abs(dx) > 70 || (fast && Math.abs(dx) > 30)) && to >= 0 && to < TABS.length) {
-    el.style.transition = ''; el.style.transform = ''
-    haptic(); stack = [TABS[to]]; show(TABS[to], false, dx < 0 ? 'pgNext' : 'pgPrev'); flashTabs()
-  } else {
-    el.style.transition = 'transform .25s var(--ease)'; el.style.transform = ''
-    setTimeout(() => { el.style.transition = '' }, 260)
-  }
-}
-document.addEventListener('touchend', swEnd); document.addEventListener('touchcancel', swEnd)
 function closeSheet(sh) {
   if (!sh.classList.contains('on')) return
   sh.classList.add('closing')
