@@ -119,11 +119,12 @@ textarea.note{width:100%;min-height:42vh;overflow:hidden;border-radius:24px;bord
 .rcard .bits svg{width:34px;height:34px;opacity:.9}
 
 /* tab bar: icons inside a hand-drawn loop */
-/* the tabs float over the page: no bar. The page fades out softly under the icons (so they stay readable) and the
-   faded part lets taps through, only the icons themselves catch them */
-.tabbar{position:absolute;left:0;right:0;bottom:0;height:104px;padding:0 34px 13px;display:flex;align-items:flex-end;justify-content:center;z-index:5;pointer-events:none;
-  background:linear-gradient(to bottom,color-mix(in srgb,var(--paper) 0%,transparent),color-mix(in srgb,var(--paper) 72%,transparent) 45%,var(--paper) 88%)}
-.tabbar .tab{pointer-events:auto}
+/* the tabs are four round buttons floating on the page: no bar, no fade, no line. The page shows between them and
+   scrolls under them; only the circles take taps */
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:76px;padding:0 30px 14px;display:flex;align-items:flex-end;justify-content:center;gap:18px;z-index:5;pointer-events:none;background:none}
+.tabbar .tab{pointer-events:auto;width:54px;height:54px;border-radius:50%;background:var(--paper);border:1px solid color-mix(in srgb,var(--line) 30%,transparent);box-shadow:0 4px 16px rgba(0,0,0,.10)}
+html[data-theme=dark] .tabbar .tab{box-shadow:0 4px 16px rgba(0,0,0,.6)}
+.tabbar .tab.on::after{bottom:8px}
 .tabbar .loop{position:absolute;left:24px;right:24px;top:10px;height:70px;width:calc(100% - 48px);color:var(--line);pointer-events:none}
 .tabs{position:relative;display:flex;justify-content:space-around;width:100%;max-width:300px;margin-top:-2px}
 .tab{position:relative;width:52px;height:52px;display:grid;place-items:center;color:var(--muted)}
