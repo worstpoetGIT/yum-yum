@@ -3,12 +3,6 @@ import '@fontsource/eb-garamond/500.css'
 import '@fontsource/eb-garamond/600.css'
 import '@fontsource/shantell-sans/600.css'
 import '@fontsource/shantell-sans/700.css'
-import '@fontsource/caveat-brush/400.css'
-import '@fontsource/delicious-handrawn/400.css'
-import '@fontsource/grandstander/700.css'
-import '@fontsource/gochi-hand/400.css'
-import '@fontsource/patrick-hand/400.css'
-import '@fontsource/caveat/600.css'
 import './style.css'
 import { Z } from './fit.js'
 import spriteHtml from './sprite.html?raw'
@@ -29,9 +23,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 // ---------- look: colour per recipe, font per recipe, system light/dark
 const SWATCH_HUE = { Chilli: 28, Saffron: 70, Turmeric: 88, Basil: 140, Mint: 165, Sage: 125, Lagoon: 210, Blueberry: 250, Plum: 320, Beet: 350, Peach: 50, Clay: 40, Olive: 108, Teal: 190, Fig: 300, Rose: 10, Cocoa: 55, Pistachio: 118, Ink: 265, Mango: 78, Cherry: 15, Lilac: 285, Pine: 155, Sand: 85 }
-// every recipe title is hand-lettered; the mood picks which hand
-const FONT_BY_MOOD = { elegant: "'Delicious Handrawn'", playful: "'Grandstander'", rustic: "'Caveat Brush'", bold: "'Shantell Sans'", retro: "'Gochi Hand'", handwritten: "'Caveat'", modern: "'Patrick Hand'", festive: "'Caveat Brush'" }
-const fontFor = (r) => `${FONT_BY_MOOD[r.font_mood] || "'Shantell Sans'"},system-ui,sans-serif`
+// every recipe title, on every page, is in the one hand: Shantell Sans (the reader's font_mood is no longer used)
+const fontFor = () => "'Shantell Sans',system-ui,sans-serif"
 function hueFor(entry) {
   if (SWATCH_HUE[entry.swatch] != null) return SWATCH_HUE[entry.swatch]
   let h = 0; for (const c of entry.recipe.title || '') h = (h * 31 + c.charCodeAt(0)) >>> 0
