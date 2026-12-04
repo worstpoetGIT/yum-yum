@@ -204,7 +204,7 @@ function openShared(url) {
   lastShared = link
   getToken().then((t) => {
     if (!t) return toast('Sign in first, then share the link again')
-    if (['loading'].includes($('.screen.on')?.id)) return toast('Already reading a recipe')
+    if (reading) return toast('Already reading a recipe')
     $('#url').value = link
     stack = ['home']; pending = { kind: 'link', url: link }; readRecipe()
   })
@@ -293,10 +293,19 @@ async function resumeRead() {
   try { p = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null') } catch {}
   if (!p || Date.now() - p.at > 30 * 60000 || !['note', 'link'].includes(p.kind)) return forgetRead()
   const { extra = {}, ...rest } = p
+  if (reading) return // that read is already running (a share can start it before this check runs)
   pending = rest
   readRecipe(extra, true)
 }
+// Only one read at a time. Two loops would share the one global `pending`, both collect the same result and both save
+// it: a share that cold-starts the app used to do exactly that (the share read, then the "carry on" resume of it).
+let reading = false
 async function readRecipe(extra = {}, resuming = false) {
+  if (reading) return toast('Already reading a recipe')
+  reading = true
+  try { await readRecipeOnce(extra, resuming) } finally { reading = false }
+}
+async function readRecipeOnce(extra, resuming) {
   loadingSteps(pending.kind); show('loading')
   if (!resuming) pending.rid = rid() // a new id for every read asked for (a retry after an error is a new read)
   rememberRead(extra)
