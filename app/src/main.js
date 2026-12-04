@@ -188,12 +188,14 @@ function bindCards(root, items) {
 const setHTML = (el, html) => { if (el._html !== html) { el.innerHTML = html; el._html = html } }
 async function renderHome() {
   const items = await data.recipes()
-  $('#count').textContent = items.length ? `${items.length} saved` : ''
-  setHTML($('#homeGrid'), items.length ? items.slice(0, 6).map(cardHTML).join('') : '<div class="empty-home">Your saved recipes show up here.</div>')
+  // Home shows only the last 3 saved; every recipe lives in the Recipes tab
+  $('#count').hidden = items.length <= 3; $('#count').textContent = `See all ${items.length}`
+  setHTML($('#homeGrid'), items.length ? items.slice(0, 3).map(cardHTML).join('') : '<div class="empty-home">Your saved recipes show up here.</div>')
   bindCards($('#homeGrid'), items)
   if (data.me?.quota) $('#quotaTxt').textContent = `${data.me.quota.remaining} left today`
   updBadge()
 }
+$('#count').onclick = () => $('.tab[data-go=saved]').click()
 async function renderSaved() {
   const all = await data.recipes()
   const cats = ['All', 'Veg', 'Non-veg', ...new Set(all.map((i) => i.data.recipe.category))]
