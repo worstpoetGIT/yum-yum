@@ -156,6 +156,7 @@ export async function buildApp({ config, store, provider, fetchPage, igFetch, yt
   }, async (req) => {
     user(req)
     const res = await provider.generate({
+      light: true, // a small text job: kept off the main Gemini models
       system: 'For each recipe, describe how the finished dish looks as it is served, for a small drawing. form is what the dish IS (a palak sandwich is a sandwich; biryani, pulao and fried rice are rice; roasts, fries, kebabs and dry sabzi are dry_plate; vada, pakora, bajji, bonda, cutlet are fried_snack; samosa and kachori are samosa; roti, paratha, naan, puri are flatbread). main is the main ingredient you would see ("none" when nothing stands out; cheese is not paneer). colour is the colour of its gravy, filling or main part. cheese is true when cheese shows. Answer for every id.',
       schema: PIC_SCHEMA,
       parts: [{ text: JSON.stringify(req.body.recipes) }],

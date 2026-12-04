@@ -16,7 +16,7 @@ export class GroqProvider {
 
   static canRead(parts) { return parts.every((p) => typeof p?.text === 'string') }
 
-  async generate({ system, parts, history = [], schema }) {
+  async generate({ system, parts, history = [], schema, patient = true }) {
     if (!this.configured) throw new HttpError(503, 'not_configured', 'The backup reader is not switched on.')
     if (!GroqProvider.canRead(parts)) throw new HttpError(503, 'busy', 'The backup reader can’t watch videos.')
     const messages = [
@@ -28,7 +28,7 @@ export class GroqProvider {
     for (const model of this.models) {
       const t0 = Date.now()
       try {
-        const out = await this.call(model, messages, schema)
+        const out = await this.call(model, messages, schema, !patient)
         console.error(`groq ok ${model} ${Math.round((Date.now() - t0) / 1000)}s ${schema?.title || 'recipe'}`)
         return out
       } catch (e) {
@@ -107,15 +107,20 @@ export class FallbackProvider {
   get configured() { return this.primary.configured || this.backup?.configured }
   uploadVideo(...a) { return this.primary.uploadVideo(...a) }
   deleteFile(...a) { return this.primary.deleteFile(...a) }
-  async generate(args) {
+  /** light: a small text job (nutrition matching, dish pictures). It spends Groq and the plentiful lite models first,
+   * so the main Gemini models (about 20 requests a day each on the free tier) are kept for reading recipes. */
+  async generate({ light = false, ...args }) {
     const text = this.backup?.configured && GroqProvider.canRead(args.parts)
     if (!text) return this.primary.generate(args)
-    const all = this.primary.models || []
-    const tiers = (all.length ? [{ p: this.primary, models: all.slice(0, this.mainCount) }, { p: this.backup }, { p: this.primary, models: all.slice(this.mainCount) }]
-      : [{ p: this.primary }, { p: this.backup }]).filter((t) => t.p.configured && (!t.models || t.models.length))
+    const all = this.primary.models || [], main = all.slice(0, this.mainCount), rest = all.slice(this.mainCount)
+    const lite = rest.filter((m) => /lite/i.test(m)), other = rest.filter((m) => !/lite/i.test(m))
+    const order = !all.length ? [{ p: this.primary }, { p: this.backup }]
+      : light ? [{ p: this.backup, extra: { patient: false } }, { p: this.primary, models: lite }, { p: this.primary, models: other }, { p: this.primary, models: main }]
+        : [{ p: this.primary, models: main }, { p: this.backup }, { p: this.primary, models: rest }]
+    const tiers = order.filter((t) => t.p.configured && (!t.models || t.models.length))
     let last
     for (const t of tiers) {
-      try { return await t.p.generate(t.models ? { ...args, models: t.models } : args) } catch (e) {
+      try { return await t.p.generate({ ...args, ...(t.models ? { models: t.models } : {}), ...(t.extra || {}) }) } catch (e) {
         last = e
         if (!(e instanceof HttpError) || !['busy', 'timeout', 'llm_unreachable', 'llm_error', 'llm_empty', 'llm_bad_output', 'not_configured'].includes(e.code)) throw e
       }

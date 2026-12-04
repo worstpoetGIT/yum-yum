@@ -579,3 +579,21 @@ test('text: Gemini main models, then Groq, then the lesser Gemini models; videos
   await assert.rejects(p.generate(video), { code: 'busy' })
   assert.deepEqual(tried, ['gemini:all'])
 })
+
+test('light jobs (nutrition, pictures) go to Groq, then lite, then other lesser models, and the main models only last', async () => {
+  const { FallbackProvider } = await import('../src/groq.js')
+  const tried = []
+  const gemini = { configured: true, models: ['main1', 'main2', 'flash3', 'lite1', 'lite2'], async generate(a) { tried.push('gemini:' + a.models.join('+')); if ('light' in a) throw new Error('light leaked'); throw new HttpError(429, 'busy', 'b') } }
+  let groqOk = false
+  const groq = { configured: true, async generate(a) { tried.push('groq'); if ('light' in a) throw new Error('light leaked'); if (groqOk) return { ok: 1 }; throw new HttpError(503, 'busy', 'b') } }
+  const p = new FallbackProvider(gemini, groq)
+  await assert.rejects(p.generate({ light: true, system: 's', parts: [{ text: 'match these' }] }), { code: 'busy' })
+  assert.deepEqual(tried, ['groq', 'gemini:lite1+lite2', 'gemini:flash3', 'gemini:main1+main2'])
+  tried.length = 0; groqOk = true
+  assert.deepEqual(await p.generate({ light: true, system: 's', parts: [{ text: 'match these' }] }), { ok: 1 })
+  assert.deepEqual(tried, ['groq']) // no Gemini request spent at all
+  // a recipe read still starts on the main models
+  tried.length = 0; groqOk = false
+  await assert.rejects(p.generate({ system: 's', parts: [{ text: 'note' }] }), { code: 'busy' })
+  assert.deepEqual(tried, ['gemini:main1+main2', 'groq', 'gemini:flash3+lite1+lite2'])
+})

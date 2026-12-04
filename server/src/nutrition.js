@@ -74,7 +74,7 @@ export async function matchIngredients(provider, recipe) {
   const out = new Map()
   if (!ask.length) return out
   try {
-    const res = await provider.generate({ system: MATCH_SYSTEM, schema: MATCH_SCHEMA, parts: [{ text: JSON.stringify(ask.map((i) => ({ key: i.key, ingredient: i.name, options: i.candidates.map(({ id, desc }) => ({ id, desc })) }))) }] })
+    const res = await provider.generate({ light: true, system: MATCH_SYSTEM, schema: MATCH_SCHEMA, parts: [{ text: JSON.stringify(ask.map((i) => ({ key: i.key, ingredient: i.name, options: i.candidates.map(({ id, desc }) => ({ id, desc })) }))) }] })
     for (const m of res?.matches || []) {
       const item = ask.find((i) => i.key === m?.key)
       if (item && item.candidates.some((c) => c.id === m.id)) out.set(item.key, loadFoods().byId.get(m.id))
