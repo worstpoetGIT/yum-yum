@@ -41,8 +41,21 @@ function applyColour(el, entry) {
   el.classList.add('rc'); el.style.setProperty('--h', hueFor(entry))
   if (entry.custom_color) { el.classList.add('custom'); el.style.setProperty('--cus', entry.custom_color) } else el.classList.remove('custom')
 }
+// Appearance: System (follows the phone), Light or Dark. Kept on this phone only.
+const THEME_KEY = 'yy-theme'
+const themeChoice = () => { const t = localStorage.getItem(THEME_KEY); return t === 'light' || t === 'dark' ? t : 'system' }
+function drawThemeRow() {
+  const t = themeChoice()
+  $$('#themeRow .chip').forEach((c) => { const on = c.dataset.t === t; c.classList.toggle('on', on); c.setAttribute('aria-checked', String(on)) })
+}
+$$('#themeRow .chip').forEach((c) => (c.onclick = () => {
+  if (c.dataset.t === themeChoice()) return
+  haptic(); localStorage.setItem(THEME_KEY, c.dataset.t)
+  applyTheme()
+}))
 function applyTheme() {
-  const dark = matchMedia('(prefers-color-scheme:dark)').matches
+  const t = themeChoice(), dark = t === 'system' ? matchMedia('(prefers-color-scheme:dark)').matches : t === 'dark'
+  drawThemeRow()
   document.documentElement.dataset.theme = dark ? 'dark' : 'light'
   rebakeAll()
   $('meta[name=theme-color]').content = dark ? '#000' : getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() || '#f2efe9'

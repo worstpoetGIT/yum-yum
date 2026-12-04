@@ -130,6 +130,7 @@ textarea.note{width:100%;min-height:42vh;overflow:hidden;border-radius:24px;bord
 
 /* cards (family, account, nutrition, errors) */
 .card{border:1.2px solid var(--line);border-radius:24px;padding:18px;margin-bottom:16px}
+.themeRow{margin:10px 0 0;padding:0;overflow:visible}
 .card h3{font-size:26px;margin-bottom:4px}
 .card .row2{display:flex;gap:10px;margin-top:12px;align-items:center}
 .card .row2 .field-in{height:46px;font-size:17px}
