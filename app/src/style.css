@@ -124,11 +124,14 @@ textarea.note{width:100%;min-height:42vh;overflow:hidden;border-radius:24px;bord
 .tabbar{position:absolute;left:0;right:0;bottom:0;height:76px;padding:0 30px 14px;display:flex;align-items:flex-end;justify-content:center;gap:18px;z-index:5;pointer-events:none;background:none}
 .tabbar .tab{pointer-events:auto;width:54px;height:54px}
 .swipeHint{text-align:center;font-size:11px;letter-spacing:.04em;color:var(--muted);opacity:.8;margin:26px 0 -4px}
+.swipeHint.under{margin:-8px 0 14px} /* Recipes, Grocery list, Family: right under the page title */
+/* "Start or join a family" on the grocery list: Mikado Yellow, no underline */
+#toFamily{color:#ffc600;text-decoration:none;font-weight:500} /* Mikado Yellow */
 /* swiping between the four pages: the next one slides in from the side the finger went */
-.screen.on[data-anim=pgNext]{animation:pgInR .32s var(--ease) both}
-.screen.leaving[data-anim=pgNext]{animation:pgOutL .32s var(--ease) both}
-.screen.on[data-anim=pgPrev]{animation:pgInL .32s var(--ease) both}
-.screen.leaving[data-anim=pgPrev]{animation:pgOutR .32s var(--ease) both}
+.screen.on[data-anim=pgNext]{animation:pgInR .2s var(--ease) both}
+.screen.leaving[data-anim=pgNext]{animation:pgOutL .2s var(--ease) both}
+.screen.on[data-anim=pgPrev]{animation:pgInL .2s var(--ease) both}
+.screen.leaving[data-anim=pgPrev]{animation:pgOutR .2s var(--ease) both}
 @keyframes pgInR{from{transform:translateX(100%)}}
 @keyframes pgOutL{to{transform:translateX(-100%)}}
 @keyframes pgInL{from{transform:translateX(-100%)}}

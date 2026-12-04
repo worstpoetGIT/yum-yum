@@ -129,14 +129,14 @@ document.addEventListener('touchmove', (e) => {
   e.preventDefault() // a sideways swipe doesn't scroll the page too
   const edge = (dx > 0 && sw.i === 0) || (dx < 0 && sw.i === TABS.length - 1) // nothing further that way: just give a little
   sw.dx = dx
-  sw.el.style.transition = 'none'; sw.el.style.transform = `translateX(${(edge ? dx * 0.15 : dx * 0.5).toFixed(1)}px)`
+  sw.el.style.transition = 'none'; sw.el.style.transform = `translateX(${(edge ? dx * 0.15 : dx * 0.8).toFixed(1)}px)`
 }, { passive: false })
 const swEnd = () => {
   if (!sw || sw.axis !== 'x') { sw = null; return }
   const { dx, el, i, t } = sw; sw = null
-  const fast = Math.abs(dx) / Math.max(performance.now() - t, 1) > 0.45
+  const fast = Math.abs(dx) / Math.max(performance.now() - t, 1) > 0.3
   const to = i + (dx < 0 ? 1 : -1)
-  if ((Math.abs(dx) > 70 || (fast && Math.abs(dx) > 30)) && to >= 0 && to < TABS.length) {
+  if ((Math.abs(dx) > 50 || (fast && Math.abs(dx) > 24)) && to >= 0 && to < TABS.length) {
     el.style.transition = ''; el.style.transform = ''
     haptic(); stack = [TABS[to]]; show(TABS[to], false, dx < 0 ? 'pgNext' : 'pgPrev')
   } else {
