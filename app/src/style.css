@@ -128,10 +128,10 @@ textarea.note{width:100%;min-height:42vh;overflow:hidden;border-radius:24px;bord
 /* "Start or join a family" on the grocery list: Mikado Yellow, no underline */
 #toFamily{color:#ffc600;text-decoration:none;font-weight:500} /* Mikado Yellow */
 /* swiping between the four pages: the next one slides in from the side the finger went */
-.screen.on[data-anim=pgNext]{animation:pgInR .2s var(--ease) both}
-.screen.leaving[data-anim=pgNext]{animation:pgOutL .2s var(--ease) both}
-.screen.on[data-anim=pgPrev]{animation:pgInL .2s var(--ease) both}
-.screen.leaving[data-anim=pgPrev]{animation:pgOutR .2s var(--ease) both}
+.screen.on[data-anim=pgNext]{animation:pgInR .16s var(--ease) both}
+.screen.leaving[data-anim=pgNext]{animation:pgOutL .16s var(--ease) both}
+.screen.on[data-anim=pgPrev]{animation:pgInL .16s var(--ease) both}
+.screen.leaving[data-anim=pgPrev]{animation:pgOutR .16s var(--ease) both}
 @keyframes pgInR{from{transform:translateX(100%)}}
 @keyframes pgOutL{to{transform:translateX(-100%)}}
 @keyframes pgInL{from{transform:translateX(-100%)}}
@@ -329,6 +329,8 @@ input[type=color]{width:100%;height:46px;border:0;border-radius:14px;background:
 .entering .ings>*:nth-child(5){animation-delay:.26s}.entering .ings>*:nth-child(6){animation-delay:.29s}
 .entering .ings>*:nth-child(n+7){animation-delay:.32s}
 .entering .scroll>.list,.entering .scroll>.ings{animation:none}
+/* a page reached by swiping arrives already drawn: no piece-by-piece rise (that felt like slow loading) */
+.screen.entering[data-anim^=pg] .scroll>*,.screen.entering[data-anim^=pg] .list>*,.screen.entering[data-anim^=pg] .ings>*{animation:none}
 /* presses give way under the finger */
 button,.rcard{transition:transform .18s var(--ease)}
 button:active{transform:scale(.95)}
