@@ -104,6 +104,24 @@ function back() {
 }
 $$('[data-back]').forEach((b) => (b.onclick = back))
 $$('.tab').forEach((t) => (t.onclick = () => { if ($('.screen.on')?.id === t.dataset.go) return; haptic(); stack = [t.dataset.go]; show(t.dataset.go, false, 'tab') }))
+// iPhone: tap (or hold) the very top of the screen, the status bar / Dynamic Island strip, and the page scrolls back to
+// the top, as in every iPhone app. iOS can't do it itself here: the status bar is hidden and pages scroll in their own box.
+const topStrip = (() => { const p = document.createElement('div'); p.style.cssText = 'position:fixed;top:0;height:var(--sat);visibility:hidden;pointer-events:none'; document.body.appendChild(p); return () => Math.max(p.offsetHeight, 24) })()
+function toTop() {
+  const sc = $('.screen.on .scroll'); if (!sc || sc.scrollTop < 2) return
+  haptic(); sc.scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' })
+}
+let topTouch = null
+document.addEventListener('touchstart', (e) => { const t = e.touches[0]; topTouch = e.touches.length === 1 && t.clientY <= topStrip() ? { x: t.clientX, y: t.clientY } : null }, { passive: true })
+document.addEventListener('touchend', (e) => {
+  const t = e.changedTouches[0]
+  if (topTouch && Math.hypot(t.clientX - topTouch.x, t.clientY - topTouch.y) < 12) {
+    e.preventDefault() // only scroll up: never also open the recipe card that has scrolled under the strip
+    toTop()
+  }
+  topTouch = null
+}, { passive: false })
+window.addEventListener('statusTap', toTop) // in case iOS ever reports the tap itself
 // swipe left or right on a main page: the next or previous of Home, Recipes, Grocery list, Family. The page follows
 // the finger; a short or slow drag springs back. Not inside a text box, the filter chips, or with a sheet open.
 let sw = null
