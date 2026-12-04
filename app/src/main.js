@@ -470,7 +470,7 @@ async function openRecipe(how) {
 // Cards sit on a wheel seen slightly from above: the front card is big and bright, the ones round the back small,
 // dim and higher up. Dragging turns the wheel (every card travels left on a leftward swipe), it keeps turning a little
 // when let go, then settles with one card facing you.
-function makeRing(id, posId) {
+function makeRing(id) {
   let angle = 0, vel = 0, raf = 0, drag = null, moved = false
   const el = () => $('#' + id), cards = () => $$('#' + id + ' .ing'), count = () => cards().length
   const step = () => (Math.PI * 2) / Math.max(count(), 1)
@@ -489,7 +489,6 @@ function makeRing(id, posId) {
     })
     const f = front()
     cards().forEach((c, i) => c.classList.toggle('front', i === f))
-    $('#' + posId).textContent = n > 1 ? `${f + 1} of ${n}` : ''
   }
   function settle() {
     cancelAnimationFrame(raf)
@@ -536,7 +535,7 @@ function makeRing(id, posId) {
   }
   return { layout, to, front, bind, reset() { angle = 0; vel = 0; cancelAnimationFrame(raf) } }
 }
-const ring = makeRing('ings', 'ringPos'), nutRing = makeRing('nutRing', 'nutPos')
+const ring = makeRing('ings'), nutRing = makeRing('nutRing')
 ring.bind(); nutRing.bind()
 
 async function drawRecipe() {
@@ -655,7 +654,7 @@ function editAmount(b) {
 const DV = { protein_g: 50, carbs_g: 275, fat_g: 78, fibre_g: 28, sugar_g: 50, sat_fat_g: 20 }
 function drawNutrition() {
   const n = cur.entry.recipe.nutrition, r = cur.entry.recipe
-  $('#nutNone').hidden = Boolean(n); $('#nutRing').hidden = !n; $('#nutPos').hidden = !n
+  $('#nutNone').hidden = Boolean(n); $('#nutRing').hidden = !n
   if (!n) { $('#nutRing').innerHTML = ''; return }
   const p = n.per_serving
   const card = (i, cls, inner) => `<div class="ing nut ${cls}" data-i="${i}">${inner}</div>`
