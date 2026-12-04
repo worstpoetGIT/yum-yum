@@ -119,12 +119,10 @@ textarea.note{width:100%;min-height:42vh;overflow:hidden;border-radius:24px;bord
 .rcard .bits svg{width:34px;height:34px;opacity:.9}
 
 /* tab bar: icons inside a hand-drawn loop */
-/* the tabs are four round buttons floating on the page: no bar, no fade, no line. The page shows between them and
-   scrolls under them; only the circles take taps */
+/* the tabs are plain icons floating on the page: no bar, no fade, no circles. The page scrolls under them; only the
+   icons themselves take taps, everywhere else a finger scrolls the page */
 .tabbar{position:absolute;left:0;right:0;bottom:0;height:76px;padding:0 30px 14px;display:flex;align-items:flex-end;justify-content:center;gap:18px;z-index:5;pointer-events:none;background:none}
-.tabbar .tab{pointer-events:auto;width:54px;height:54px;border-radius:50%;background:var(--paper);border:1px solid color-mix(in srgb,var(--line) 30%,transparent);box-shadow:0 4px 16px rgba(0,0,0,.10)}
-html[data-theme=dark] .tabbar .tab{box-shadow:0 4px 16px rgba(0,0,0,.6)}
-.tabbar .tab.on::after{bottom:8px}
+.tabbar .tab{pointer-events:auto;width:54px;height:54px}
 .tabbar .loop{position:absolute;left:24px;right:24px;top:10px;height:70px;width:calc(100% - 48px);color:var(--line);pointer-events:none}
 .tabs{position:relative;display:flex;justify-content:space-around;width:100%;max-width:300px;margin-top:-2px}
 .tab{position:relative;width:52px;height:52px;display:grid;place-items:center;color:var(--muted)}
