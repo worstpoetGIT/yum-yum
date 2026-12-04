@@ -27,6 +27,9 @@ export const EXTRA_SYMBOLS = `
 <symbol id="d-curry" viewBox="0 0 200 200"><g ${S3}>${SH}${bowl('#c97a5a')}<ellipse cx="100" cy="94" rx="74" ry="21" fill="#c9562a"/><g fill="#e2874e" stroke-width="2.4"><path d="M58 92q10-10 22 0q-10 8-22 0Z"/><path d="M96 100q12-10 24 0q-12 8-24 0Z"/><path d="M118 84q10-8 20 0q-10 7-20 0Z"/><path d="M76 82q9-7 18 0q-9 6-18 0Z"/></g><g fill="#f3a35c" stroke="none"><circle cx="48" cy="96" r="3"/><circle cx="150" cy="100" r="3.4"/><circle cx="132" cy="106" r="2.6"/></g><g fill="#4fa04a" stroke-width="2"><ellipse cx="86" cy="96" rx="6" ry="3" transform="rotate(-30 86 96)"/><ellipse cx="124" cy="96" rx="6" ry="3" transform="rotate(25 124 96)"/></g>${STEAM}</g></symbol>
 <symbol id="d-dal" viewBox="0 0 200 200"><g ${S3}>${SH}${bowl('#d9a441')}<ellipse cx="100" cy="94" rx="74" ry="21" fill="#e8b23c"/><path d="M50 96C70 86 86 104 104 94C122 86 136 100 154 92" fill="none" stroke="#f6d27a" stroke-width="4"/><g fill="#7a3a1f" stroke="none"><circle cx="80" cy="90" r="2.6"/><circle cx="112" cy="98" r="2.6"/><circle cx="128" cy="88" r="2.2"/><circle cx="66" cy="100" r="2.2"/></g><g fill="#3f8f3a" stroke-width="2"><path d="M92 84q8-4 14 2q-8 4-14-2Z"/><path d="M120 104q8-4 14 2q-8 4-14-2Z"/></g>${STEAM}</g></symbol>
 <symbol id="d-dessert" viewBox="0 0 200 200"><g ${S3}>${SH}${bowl('#c97a8a')}<ellipse cx="100" cy="94" rx="74" ry="21" fill="#f6ead0"/><g fill="#7ec46a" stroke="none"><rect x="80" y="86" width="7" height="3" transform="rotate(20 83 87)"/><rect x="112" y="96" width="7" height="3" transform="rotate(-20 115 97)"/><rect x="128" y="86" width="7" height="3" transform="rotate(35 131 87)"/></g><g fill="#e2a24a" stroke-width="2"><ellipse cx="96" cy="92" rx="7" ry="4"/><ellipse cx="66" cy="98" rx="6" ry="3.4"/><ellipse cx="140" cy="100" rx="6" ry="3.4"/></g><ellipse cx="108" cy="104" rx="8" ry="4.4" fill="#e86f92" stroke-width="2" transform="rotate(-20 108 104)"/></g></symbol>
+<symbol id="d-skewers" viewBox="0 0 200 200"><g ${S3}><ellipse cx="100" cy="176" rx="84" ry="9" fill="#000" opacity=".13" stroke="none"/><ellipse cx="100" cy="150" rx="90" ry="25" fill="#fff"/><ellipse cx="100" cy="150" rx="72" ry="17" fill="#fbfaf8" stroke="#7d9bc4"/><g transform="rotate(-8 100 132)"><path d="M22 132H180" stroke="var(--ink)" stroke-width="3.4"/><rect x="46" y="120" width="23" height="24" rx="6" fill="#e39b3c"/><rect x="73" y="120" width="23" height="24" rx="6" fill="#5fa04e"/><rect x="100" y="120" width="23" height="24" rx="6" fill="#e39b3c"/><rect x="127" y="120" width="23" height="24" rx="6" fill="#d9452b"/><rect x="154" y="120" width="23" height="24" rx="6" fill="#e39b3c"/><path d="M70 121V143" stroke="#e8d9c4" stroke-width="3.2"/><path d="M97 121V143" stroke="#e8d9c4" stroke-width="3.2"/><path d="M124 121V143" stroke="#e8d9c4" stroke-width="3.2"/></g><g transform="rotate(-16 100 104)"><path d="M22 104H180" stroke="var(--ink)" stroke-width="3.4"/><rect x="46" y="92" width="23" height="24" rx="6" fill="#e39b3c"/><rect x="73" y="92" width="23" height="24" rx="6" fill="#d9452b"/><rect x="100" y="92" width="23" height="24" rx="6" fill="#e39b3c"/><rect x="127" y="92" width="23" height="24" rx="6" fill="#5fa04e"/><rect x="154" y="92" width="23" height="24" rx="6" fill="#e39b3c"/><path d="M70 93V115" stroke="#e8d9c4" stroke-width="3.2"/><path d="M97 93V115" stroke="#e8d9c4" stroke-width="3.2"/><path d="M124 93V115" stroke="#e8d9c4" stroke-width="3.2"/></g>${STEAM}</g></symbol>
+<symbol id="d-tacos" viewBox="0 0 200 200"><g ${S3}><ellipse cx="100" cy="176" rx="84" ry="9" fill="#000" opacity=".13" stroke="none"/><ellipse cx="100" cy="150" rx="90" ry="25" fill="#fff"/><ellipse cx="100" cy="150" rx="72" ry="17" fill="#fbfaf8" stroke="#7d9bc4"/><path d="M28 146A48 48 0 0 1 124 146Z" fill="#e9b45a"/><circle cx="34.4" cy="135.3" r="7" fill="#5fa04e" stroke-width="2"/><circle cx="40.1" cy="122.4" r="5" fill="#d9452b" stroke-width="2"/><circle cx="49.6" cy="112.0" r="7" fill="#5fa04e" stroke-width="2"/><circle cx="62.1" cy="105.3" r="5" fill="#e39b3c" stroke-width="2"/><circle cx="76.0" cy="103.0" r="7" fill="#5fa04e" stroke-width="2"/><circle cx="89.9" cy="105.3" r="5" fill="#d9452b" stroke-width="2"/><circle cx="102.4" cy="112.0" r="7" fill="#5fa04e" stroke-width="2"/><circle cx="111.9" cy="122.4" r="5" fill="#e39b3c" stroke-width="2"/><circle cx="117.6" cy="135.3" r="7" fill="#5fa04e" stroke-width="2"/><path d="M35 146A41 41 0 0 1 117 146Z" fill="#f2c230"/><path d="M48 140A26 26 0 0 1 80 116" fill="none" stroke="#f8dc7a" stroke-width="4" opacity=".9"/><path d="M84 152A44 44 0 0 1 172 152Z" fill="#e9b45a"/><circle cx="90.2" cy="142.3" r="7" fill="#5fa04e" stroke-width="2"/><circle cx="95.4" cy="130.6" r="5" fill="#d9452b" stroke-width="2"/><circle cx="104.1" cy="121.2" r="7" fill="#5fa04e" stroke-width="2"/><circle cx="115.4" cy="115.1" r="5" fill="#e39b3c" stroke-width="2"/><circle cx="128.0" cy="113.0" r="7" fill="#5fa04e" stroke-width="2"/><circle cx="140.6" cy="115.1" r="5" fill="#d9452b" stroke-width="2"/><circle cx="151.9" cy="121.2" r="7" fill="#5fa04e" stroke-width="2"/><circle cx="160.6" cy="130.6" r="5" fill="#e39b3c" stroke-width="2"/><circle cx="165.8" cy="142.3" r="7" fill="#5fa04e" stroke-width="2"/><path d="M91 152A37 37 0 0 1 165 152Z" fill="#f2c230"/><path d="M104 146A22 22 0 0 1 132 126" fill="none" stroke="#f8dc7a" stroke-width="4" opacity=".9"/></g></symbol>
+<symbol id="d-noodles" viewBox="0 0 200 200"><g ${S3}><ellipse cx="100" cy="178" rx="70" ry="8" fill="#000" opacity=".13" stroke="none"/><path d="M150 26L114 102M172 38L124 106" stroke="var(--ink)" stroke-width="3.4"/><path d="M36 108C40 70 160 70 164 108Z" fill="#f2c230"/><g fill="none" stroke="#c98a1e" stroke-width="2.6"><path d="M50 98c8-7 15 7 23 0s15 7 23 0 15 7 23 0 15 7 23 0 8 4 12 0"/><path d="M58 88c8-7 15 7 23 0s15 7 23 0 15 7 23 0 10 5 14 0"/><path d="M72 79c8-6 14 6 22 0s14 6 22 0 10 4 14 0"/></g><g stroke-width="2"><circle cx="76" cy="92" r="5" fill="#5fa04e"/><circle cx="124" cy="84" r="5" fill="#5fa04e"/><rect x="96" y="96" width="10" height="7" rx="2" fill="#d9452b"/><rect x="138" y="96" width="10" height="7" rx="2" fill="#d9452b"/></g><path d="M30 106H170C166 150 138 172 100 172C62 172 34 150 30 106Z" fill="#fff"/><path d="M38 124C60 132 140 132 162 124" fill="none" stroke="#7d9bc4" stroke-width="3"/>${STEAM}</g></symbol>
 <symbol id="d-plate" viewBox="0 0 200 200"><g ${S3}><ellipse cx="100" cy="176" rx="84" ry="9" fill="#000" opacity=".13" stroke="none"/><ellipse cx="100" cy="146" rx="90" ry="26" fill="#fff"/><ellipse cx="100" cy="146" rx="72" ry="18" fill="#fbfaf8" stroke="#7d9bc4"/><path d="M50 142C52 116 74 100 100 98C126 100 148 116 150 142C126 156 74 156 50 142Z" fill="#e9b45a"/><path d="M66 132C80 120 112 116 134 128" fill="none" stroke="#f6d38a" stroke-width="4" opacity=".85"/><g fill="#4fa04a" stroke-width="2"><ellipse cx="92" cy="112" rx="6" ry="3" transform="rotate(-30 92 112)"/><ellipse cx="112" cy="118" rx="6" ry="3" transform="rotate(25 112 118)"/></g>${STEAM}</g></symbol>
 `
 
@@ -227,7 +230,9 @@ function fromPicture(p) {
     case 'wrap': return 'd-wrap'
     case 'flatbread': return 'd-roti'
     case 'pasta': return 'd-pasta'
-    case 'noodles': return 'd-plate'
+    case 'noodles': return 'd-noodles'
+    case 'skewers': return 'd-skewers'
+    case 'tacos': return 'd-tacos'
     case 'idli': return 'd-idli'
     case 'dosa': return 'd-dosa'
     case 'fried_snack': return 'd-fritters'
@@ -241,14 +246,17 @@ function fromPicture(p) {
 
 /** The finished dish for the recipe header and cards. */
 export function coverFor(r) {
-  if (r.picture?.form) { const id = fromPicture(r.picture); if (id) return id }
   const t = `${r.title || ''} ${(r.tags || []).join(' ')}`.toLowerCase()
   const title = String(r.title || '').toLowerCase()
+  // a few shapes the dish's own name settles beyond doubt, whatever was guessed before these drawings existed
+  if (/skewer|satay|shashlik|seekh|kebab on stick|on a stick|\bsticks?\b.*(tikka|kebab|paneer|chicken)/.test(title)) return 'd-skewers'
+  if (/\btacos?\b/.test(title)) return 'd-tacos'
+  if (r.picture?.form) { const id = fromPicture(r.picture); if (id) return id }
   // what the dish IS comes first (a "Palak Corn Cheese Sandwich" is a sandwich, not a palak curry): by its name
   if (/sandwich|toastie|panini|grilled cheese|\btoast\b|\bsub\b|club sandwich/.test(title)) { const f = fillingOf(r); return `c-sand-${f.fill}-${f.cheese ? 'cheese' : 'plain'}` }
   if (/burger|slider/.test(title)) return 'd-burger'
   if (/pizza/.test(title)) return 'd-pizza'
-  if (/\bwraps?\b|\brolls?\b|frankie|kathi|shawarma|burrito|quesadilla|taco/.test(title)) return 'd-wrap'
+  if (/\bwraps?\b|\brolls?\b|frankie|kathi|shawarma|burrito|quesadilla/.test(title)) return 'd-wrap'
   if (/pasta|spaghetti|penne|macaroni|fusilli|lasagn|alfredo|arrabbiata/.test(title)) return 'd-pasta'
   if (/\bidl[iy]s?\b/.test(title)) return 'd-idli'
   if (/samosa|kachori/.test(title)) return 'd-samosa'
@@ -258,7 +266,7 @@ export function coverFor(r) {
   if (/lassi|shake|smoothie|juice|milkshake|buttermilk|chaas|\bchai\b|\btea\b|coffee/.test(t) || r.category === 'Drinks') return 'd-lassi'
   if (/jamun|rasgulla|ladoo|laddu/.test(t)) return 'd-jamun'
   if (/kheer|payasam|halwa|pudding|dessert|sweet|cake|cookie/.test(t) || r.category === 'Dessert') return 'd-dessert'
-  if (/ramen|noodle/.test(t)) return 'd-plate'
+  if (/ramen|noodle|chow mein|hakka|lo mein|pad thai/.test(t)) return 'd-noodles'
   const main = mainOf(r)
   if (/biryani|biriyani|pulao|pulav|fried rice|pilaf|tahari|tehri/.test(t) || r.category === 'Rice') return `c-rice-${/biryani|biriyani|tahari|tehri/.test(t) ? 'yellow' : 'white'}-${main}`
   if (/sambar|\bdal\b|daal|dhal|rasam|lentil|soup|bisi bele|khichdi/.test(t) && main === 'none') return 'd-dal'

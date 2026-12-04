@@ -203,7 +203,7 @@ details.danger{margin-top:14px}details.danger summary{color:var(--danger);cursor
 .btn-add svg{width:16px;height:16px}
 /* the ingredient ring: cards on a tilted wheel (the Endurance from slightly above); swipe and every card travels left */
 .ring{position:relative;height:240px;margin:6px -22px 0;touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;perspective:900px;--skp:var(--paper)}
-.ing{position:absolute;left:50%;top:18px;width:148px;height:198px;margin-left:-74px;border:1.3px solid var(--line);border-radius:22px;background:var(--paper);
+.ing{position:absolute;left:50%;top:18px;width:148px;height:198px;margin-left:-74px;border:1.75px solid var(--line);border-radius:22px;background:var(--paper);
   display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:14px 10px 12px;text-align:center;will-change:transform;backface-visibility:hidden;overflow:hidden}
 /* cards stay solid (no seeing through them); the far ones fade into the paper instead */
 .ing::after{content:"";position:absolute;inset:0;background:var(--paper);opacity:var(--fade,0);pointer-events:none;border-radius:inherit}
