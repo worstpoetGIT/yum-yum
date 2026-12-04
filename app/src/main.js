@@ -99,7 +99,7 @@ function show(id, push = true, how = push ? 'fwd' : 'tab') {
     clearTimeout(next.enterT); next.enterT = setTimeout(() => next.classList.toggle('entering', false), 900)
   }
   if (push && stack[stack.length - 1] !== id) stack.push(id)
-  $('#tabbar').style.display = TABS.includes(id) ? 'flex' : 'none'
+  $('#tabbar').style.display = 'none' // no tab icons: the four pages change by swiping sideways
   $$('.tab').forEach((t) => t.classList.toggle('on', t.dataset.go === id))
   if (id === 'home') renderHome(); if (id === 'saved') renderSaved(); if (id === 'shop') renderShop(); if (id === 'family') renderFamily()
 }
@@ -110,14 +110,41 @@ function back() {
   show(p, false, 'back')
 }
 $$('[data-back]').forEach((b) => (b.onclick = back))
-$$('.tab').forEach((t) => (t.onclick = () => { if ($('.screen.on')?.id === t.dataset.go) return; haptic(); stack = [t.dataset.go]; show(t.dataset.go, false, 'tab'); flashTabs() }))
-// the tab icons only show while a main page is being scrolled (and a moment after), never as a bar over the page
-function flashTabs(ms = 1600) {
-  if (!TABS.includes($('.screen.on')?.id)) return
-  const bar = $('#tabbar'); bar.classList.add('show')
-  clearTimeout(flashTabs.t); flashTabs.t = setTimeout(() => bar.classList.remove('show'), ms)
+$$('.tab').forEach((t) => (t.onclick = () => { if ($('.screen.on')?.id === t.dataset.go) return; haptic(); stack = [t.dataset.go]; show(t.dataset.go, false, 'tab') }))
+// swipe left or right on a main page: the next or previous of Home, Recipes, Grocery list, Family. The page follows
+// the finger; a short or slow drag springs back. Not inside a text box, the filter chips, or with a sheet open.
+let sw = null
+document.addEventListener('touchstart', (e) => {
+  const cur = $('.screen.on')?.id
+  sw = null
+  if (!TABS.includes(cur) || e.touches.length > 1 || $('.sheet.on')) return
+  if (e.target.closest('input, textarea, select, .chips, .ring, .handbox')) return
+  const t = e.touches[0]; sw = { x: t.clientX, y: t.clientY, t: performance.now(), axis: null, el: $('.screen.on'), i: TABS.indexOf(cur), dx: 0 }
+}, { passive: true })
+document.addEventListener('touchmove', (e) => {
+  if (!sw) return
+  const t = e.touches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y
+  if (!sw.axis) { if (Math.hypot(dx, dy) < 10) return; sw.axis = Math.abs(dx) > Math.abs(dy) * 1.3 ? 'x' : 'y' }
+  if (sw.axis !== 'x') return
+  e.preventDefault() // a sideways swipe doesn't scroll the page too
+  const edge = (dx > 0 && sw.i === 0) || (dx < 0 && sw.i === TABS.length - 1) // nothing further that way: just give a little
+  sw.dx = dx
+  sw.el.style.transition = 'none'; sw.el.style.transform = `translateX(${(edge ? dx * 0.15 : dx * 0.5).toFixed(1)}px)`
+}, { passive: false })
+const swEnd = () => {
+  if (!sw || sw.axis !== 'x') { sw = null; return }
+  const { dx, el, i, t } = sw; sw = null
+  const fast = Math.abs(dx) / Math.max(performance.now() - t, 1) > 0.45
+  const to = i + (dx < 0 ? 1 : -1)
+  if ((Math.abs(dx) > 70 || (fast && Math.abs(dx) > 30)) && to >= 0 && to < TABS.length) {
+    el.style.transition = ''; el.style.transform = ''
+    haptic(); stack = [TABS[to]]; show(TABS[to], false, dx < 0 ? 'pgNext' : 'pgPrev')
+  } else {
+    el.style.transition = 'transform .25s var(--ease)'; el.style.transform = ''
+    setTimeout(() => { el.style.transition = '' }, 260)
+  }
 }
-document.addEventListener('scroll', (e) => { if (e.target?.closest?.('.screen.on')) flashTabs() }, true)
+document.addEventListener('touchend', swEnd); document.addEventListener('touchcancel', swEnd)
 function closeSheet(sh) {
   if (!sh.classList.contains('on')) return
   sh.classList.add('closing')
@@ -517,7 +544,7 @@ async function openRecipe(how) {
 // dim and higher up. Dragging turns the wheel (every card travels left on a leftward swipe), it keeps turning a little
 // when let go, then settles with one card facing you.
 function makeRing(id) {
-  let angle = 0, vel = 0, raf = 0, drag = null, moved = false
+  let angle = 0, vel = 0, raf = 0, drag = null, moved = false, lastF = null
   const el = () => $('#' + id), cards = () => $$('#' + id + ' .ing'), count = () => cards().length
   const step = () => (Math.PI * 2) / Math.max(count(), 1)
   const front = () => { const n = count(); return n ? ((Math.round(-angle / step()) % n) + n) % n : 0 }
@@ -535,6 +562,8 @@ function makeRing(id) {
     })
     const f = front()
     cards().forEach((c, i) => c.classList.toggle('front', i === f))
+    if (lastF !== null && f !== lastF) haptic() // a tick each time a new card turns to the front
+    lastF = f
   }
   function settle() {
     cancelAnimationFrame(raf)
@@ -579,7 +608,7 @@ function makeRing(id) {
     e.addEventListener('click', (ev) => { if (moved) { ev.stopPropagation(); ev.preventDefault(); moved = false } }, true) // a swipe is not a tap
     addEventListener('resize', () => layout())
   }
-  return { layout, to, front, bind, reset() { angle = 0; vel = 0; cancelAnimationFrame(raf) } }
+  return { layout, to, front, bind, reset() { angle = 0; vel = 0; lastF = null; cancelAnimationFrame(raf) } }
 }
 const ring = makeRing('ings'), nutRing = makeRing('nutRing')
 ring.bind(); nutRing.bind()

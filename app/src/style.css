@@ -123,11 +123,16 @@ textarea.note{width:100%;min-height:42vh;overflow:hidden;border-radius:24px;bord
    icons themselves take taps, everywhere else a finger scrolls the page */
 .tabbar{position:absolute;left:0;right:0;bottom:0;height:76px;padding:0 30px 14px;display:flex;align-items:flex-end;justify-content:center;gap:18px;z-index:5;pointer-events:none;background:none}
 .tabbar .tab{pointer-events:auto;width:54px;height:54px}
-/* hidden until the page is scrolled: then the icons fade in (so people learn the 4 pages exist), take taps while
-   they show, and fade away a moment after the scrolling stops */
-.tabbar{opacity:0;transition:opacity .28s ease}
-.tabbar.show{opacity:1}
-.tabbar:not(.show) .tab{pointer-events:none}
+.swipeHint{text-align:center;font-size:11px;letter-spacing:.04em;color:var(--muted);opacity:.8;margin:26px 0 -4px}
+/* swiping between the four pages: the next one slides in from the side the finger went */
+.screen.on[data-anim=pgNext]{animation:pgInR .32s var(--ease) both}
+.screen.leaving[data-anim=pgNext]{animation:pgOutL .32s var(--ease) both}
+.screen.on[data-anim=pgPrev]{animation:pgInL .32s var(--ease) both}
+.screen.leaving[data-anim=pgPrev]{animation:pgOutR .32s var(--ease) both}
+@keyframes pgInR{from{transform:translateX(100%)}}
+@keyframes pgOutL{to{transform:translateX(-100%)}}
+@keyframes pgInL{from{transform:translateX(-100%)}}
+@keyframes pgOutR{to{transform:translateX(100%)}}
 .tabbar .loop{position:absolute;left:24px;right:24px;top:10px;height:70px;width:calc(100% - 48px);color:var(--line);pointer-events:none}
 .tabs{position:relative;display:flex;justify-content:space-around;width:100%;max-width:300px;margin-top:-2px}
 .tab{position:relative;width:52px;height:52px;display:grid;place-items:center;color:var(--muted)}
