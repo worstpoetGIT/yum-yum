@@ -44,15 +44,23 @@ function applyColour(el, entry) {
 // Appearance: System (follows the phone), Light or Dark. Kept on this phone only.
 const THEME_KEY = 'yy-theme'
 const themeChoice = () => { const t = localStorage.getItem(THEME_KEY); return t === 'light' || t === 'dark' ? t : 'system' }
-function drawThemeRow() {
-  const t = themeChoice()
-  $$('#themeRow .chip').forEach((c) => { const on = c.dataset.t === t; c.classList.toggle('on', on); c.setAttribute('aria-checked', String(on)) })
+// one button on Home, as in $?: each tap goes System -> Light -> Dark; the icon shows the current one
+const THEMES = ['system', 'light', 'dark'], THEME_LABEL = { system: 'System', light: 'Light', dark: 'Dark' }
+const THEME_ICON = {
+  system: '<circle class="ln" cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor"/>',
+  light: '<path class="ln" d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/>',
+  dark: '<path class="ln" d="M20.5 13.5A8.5 8.5 0 1 1 10.5 3.5a6.6 6.6 0 0 0 10 10z"/>',
 }
-$$('#themeRow .chip').forEach((c) => (c.onclick = () => {
-  if (c.dataset.t === themeChoice()) return
-  haptic(); localStorage.setItem(THEME_KEY, c.dataset.t)
-  applyTheme()
-}))
+function drawThemeRow() {
+  const t = themeChoice(), b = $('#themeBtn')
+  b.querySelector('svg').innerHTML = THEME_ICON[t]
+  b.setAttribute('aria-label', 'Appearance: ' + THEME_LABEL[t])
+}
+$('#themeBtn').onclick = () => {
+  const next = THEMES[(THEMES.indexOf(themeChoice()) + 1) % 3]
+  haptic(); localStorage.setItem(THEME_KEY, next)
+  applyTheme(); toast(THEME_LABEL[next] + (next === 'system' ? ': follows the phone' : ' mode'))
+}
 function applyTheme() {
   const t = themeChoice(), dark = t === 'system' ? matchMedia('(prefers-color-scheme:dark)').matches : t === 'dark'
   drawThemeRow()
@@ -208,8 +216,9 @@ async function renderSaved() {
 $('#search').oninput = () => renderSaved()
 
 // ---------- a link shared to the app: yumyum://share?u=<what was shared> (a link, or text with a link in it)
-let lastShared = ''
+let lastShared = '', booted = false, heldShare = null
 function openShared(url) {
+  if (!booted) { heldShare = url; return } // the app is still starting: boot() hands it over when it's ready
   let u = ''
   try { const x = new URL(url); if (x.protocol !== 'yumyum:') return; u = x.searchParams.get('u') || '' } catch { return }
   const link = u.match(/https?:\/\/[^\s"'<>]+/i)?.[0]
@@ -893,7 +902,9 @@ async function boot() {
   await splash
   applyTheme()
   if (isIn) await startSignedIn()
-  // opened from the share sheet: start that read now that the app is ready
+  // opened from the share sheet: start that read now that the app is ready (start-up drew Home; the read goes on top)
+  booted = true
+  if (heldShare) openShared(heldShare)
   if (Capacitor.isNativePlatform()) (await import('@capacitor/app')).App.getLaunchUrl().then((r) => r?.url && openShared(r.url)).catch(() => {})
   setInterval(() => { if (!document.hidden) syncSoon(0) }, 60000)
 }
