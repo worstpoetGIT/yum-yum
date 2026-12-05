@@ -1,5 +1,6 @@
 // Pictures for real recipes. Rule: a picture must be RIGHT or neutral. When we have no correct drawing for an
 // ingredient it gets a plain bowl, never a wrong drawing (no yoghurt tub for eggs).
+import { FORM_KIND, SAVOURY_CAKE, sweetCover, sweetKind, sweetSymbol } from './sweets.js'
 const G = 'stroke="var(--ink)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"'
 const S3 = 'stroke="var(--ink)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"'
 const SH = '<ellipse cx="100" cy="176" rx="70" ry="9" fill="#000" opacity=".13" stroke="none"/>'
@@ -201,6 +202,7 @@ function sandwichCover(fill, cheese) {
 }
 /** The symbol markup for a cover id made by coverFor (c-bowl-<gravy>-<main> or c-rice-<colour>-<main>), or null. */
 export function coverSymbol(id) {
+  if (id.startsWith('c-sw-')) return sweetSymbol(id)
   const sw = /^c-sand-([a-z]+)-(cheese|plain)$/.exec(id)
   if (sw) return FILL[sw[1]] ? `<symbol id="${id}" viewBox="0 0 200 200">${sandwichCover(sw[1], sw[2] === 'cheese')}</symbol>` : null
   const m = /^c-(bowl|rice|plate)-([a-z]+)-([a-z]+)$/.exec(id)
@@ -251,6 +253,9 @@ export function coverFor(r) {
   // a few shapes the dish's own name settles beyond doubt, whatever was guessed before these drawings existed
   if (/skewer|satay|shashlik|seekh|kebab on stick|on a stick|\bsticks?\b.*(tikka|kebab|paneer|chicken)/.test(title)) return 'd-skewers'
   if (/\btacos?\b/.test(title)) return 'd-tacos'
+  // cakes, cookies, shakes, hot chocolate... by name, then by what the reader saw
+  const sw = sweetKind(title) || FORM_KIND[r.picture?.form]
+  if (sw) return sweetCover(sw, title, r.picture?.colour)
   if (r.picture?.form) { const id = fromPicture(r.picture); if (id) return id }
   // what the dish IS comes first (a "Palak Corn Cheese Sandwich" is a sandwich, not a palak curry): by its name
   if (/sandwich|toastie|panini|grilled cheese|\btoast\b|\bsub\b|club sandwich/.test(title)) { const f = fillingOf(r); return `c-sand-${f.fill}-${f.cheese ? 'cheese' : 'plain'}` }
@@ -265,7 +270,7 @@ export function coverFor(r) {
   if (/dosa|uttapam|pesarattu/.test(t)) return 'd-dosa'
   if (/lassi|shake|smoothie|juice|milkshake|buttermilk|chaas|\bchai\b|\btea\b|coffee/.test(t) || r.category === 'Drinks') return 'd-lassi'
   if (/jamun|rasgulla|ladoo|laddu/.test(t)) return 'd-jamun'
-  if (/kheer|payasam|halwa|pudding|dessert|sweet|cake|cookie/.test(t) || r.category === 'Dessert') return 'd-dessert'
+  if (!SAVOURY_CAKE.test(t) && (/kheer|payasam|halwa|pudding|dessert|sweet|cake|cookie/.test(t) || r.category === 'Dessert')) return 'd-dessert'
   if (/ramen|noodle|chow mein|hakka|lo mein|pad thai/.test(t)) return 'd-noodles'
   const main = mainOf(r)
   if (/biryani|biriyani|pulao|pulav|fried rice|pilaf|tahari|tehri/.test(t) || r.category === 'Rice') return `c-rice-${/biryani|biriyani|tahari|tehri/.test(t) ? 'yellow' : 'white'}-${main}`

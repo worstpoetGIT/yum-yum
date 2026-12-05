@@ -7,7 +7,7 @@ export const SWATCHES = ['Chilli', 'Saffron', 'Turmeric', 'Basil', 'Mint', 'Sage
 
 const S = { type: 'STRING' }, N = { type: 'NUMBER' }, B = { type: 'BOOLEAN' }
 // What the dish picture shows: the app draws it from this (see app/src/icons.js), never from guessing at words
-export const PIC_FORMS = ['curry_bowl', 'dal_bowl', 'soup_bowl', 'rice', 'dry_plate', 'sandwich', 'burger', 'pizza', 'wrap', 'flatbread', 'pasta', 'noodles', 'skewers', 'tacos', 'idli', 'dosa', 'fried_snack', 'samosa', 'drink', 'dessert_bowl', 'sweet_balls', 'salad']
+export const PIC_FORMS = ['curry_bowl', 'dal_bowl', 'soup_bowl', 'rice', 'dry_plate', 'sandwich', 'burger', 'pizza', 'wrap', 'flatbread', 'pasta', 'noodles', 'skewers', 'tacos', 'idli', 'dosa', 'fried_snack', 'samosa', 'drink', 'dessert_bowl', 'sweet_balls', 'salad', 'cake', 'cupcake', 'cookies', 'bars', 'pie', 'ice_cream', 'pancakes', 'hot_drink', 'hot_chocolate', 'milkshake', 'juice']
 export const PIC_MAINS = ['chicken', 'mutton', 'prawn', 'fish', 'egg', 'paneer', 'chana', 'potato', 'veg', 'none']
 export const PIC_COLOURS = ['red', 'green', 'white', 'yellow', 'brown']
 export const RESPONSE_SCHEMA = {
@@ -34,9 +34,9 @@ export const RESPONSE_SCHEMA = {
       type: 'OBJECT',
       description: 'How the finished dish looks, for its drawing in the app',
       properties: {
-        form: { ...S, enum: PIC_FORMS, description: 'what the finished dish IS as it is served: a sandwich is "sandwich" even with palak in it; biryani, pulao, fried rice are "rice"; fries, roasts, kebabs, tikka, dry sabzi are "dry_plate"; vada, pakora, bajji, bonda, cutlet, tikki are "fried_snack"; samosa and kachori are "samosa"; roti, paratha, naan, puri are "flatbread"; anything served threaded on sticks (skewers, satay, seekh or tikka on skewers) is "skewers"; tacos are "tacos" (not sandwich, not wrap); noodles, chow mein, hakka, ramen are "noodles"' },
+        form: { ...S, enum: PIC_FORMS, description: 'what the finished dish IS as it is served: a sandwich is "sandwich" even with palak in it; biryani, pulao, fried rice are "rice"; fries, roasts, kebabs, tikka, dry sabzi are "dry_plate"; vada, pakora, bajji, bonda, cutlet, tikki are "fried_snack"; samosa and kachori are "samosa"; roti, paratha, naan, puri are "flatbread"; anything served threaded on sticks (skewers, satay, seekh or tikka on skewers) is "skewers"; tacos are "tacos" (not sandwich, not wrap); noodles, chow mein, hakka, ramen are "noodles". Sweets: any cake or cheesecake is "cake" (a fish cake or rice cake is not); cupcakes and muffins "cupcake"; cookies and biscuits "cookies"; brownies, fudge, barfi, mysore pak "bars"; pies, tarts, crumbles "pie"; ice cream, kulfi, sundaes "ice_cream"; pancakes, waffles, crepes "pancakes"; kheer, payasam, halwa, puddings "dessert_bowl"; gulab jamun, rasgulla, laddu "sweet_balls". Drinks: tea, chai, coffee in a cup "hot_drink"; hot chocolate or cocoa in a mug "hot_chocolate"; milkshakes, smoothies, falooda "milkshake"; juices, lemonade, coolers, mojitos "juice"; lassi, buttermilk and other drinks "drink"' },
         main: { ...S, enum: PIC_MAINS, description: 'the main ingredient you would see in it ("none" when nothing stands out). Cheese is not paneer: paneer only when the dish has paneer itself' },
-        colour: { ...S, enum: PIC_COLOURS, description: 'the colour of the gravy, filling or main part as it is served' },
+        colour: { ...S, enum: PIC_COLOURS, description: 'the colour of the gravy, filling or main part as it is served; for a cake its frosting, for a drink the drink itself; chocolate and coffee are "brown"' },
         cheese: { ...B, description: 'true when melted or sliced cheese is visible in the served dish' },
       },
       required: ['form', 'main', 'colour', 'cheese'],

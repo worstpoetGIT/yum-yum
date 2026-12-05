@@ -69,3 +69,32 @@ test('the reader\'s description of the dish decides the picture', () => {
   assert.equal(P('curry_bowl', 'egg', 'brown'), 'c-bowl-red-egg')
   assert.equal(coverFor({ title: 'Egg Curry', picture: { form: 'nonsense' } }), 'c-bowl-red-egg') // falls back to the words
 })
+
+test('sweets and drinks look like what they are, in their own colour; only hot things steam', async () => {
+  const { coverSymbol } = await import('../src/icons.js')
+  const c = (title, picture) => coverFor({ title, picture, tags: [] })
+  assert.equal(c('White Christmas Cake'), 'c-sw-cake-white')
+  assert.equal(c('White Christmas Cake', { form: 'dry_plate', main: 'none', colour: 'yellow' }), 'c-sw-cake-white') // the name wins over an old guess
+  assert.equal(c('Chocolate Truffle Cake'), 'c-sw-cake-brown')
+  assert.equal(c('Red Velvet Cupcakes'), 'c-sw-cupcake-red')
+  assert.equal(c('Chocolate Chip Cookies'), 'c-sw-cookies-yellow')
+  assert.equal(c('Fudgy Brownies'), 'c-sw-bars-brown')
+  assert.equal(c('Kaju Barfi'), 'c-sw-bars-white')
+  assert.equal(c('Apple Pie'), 'c-sw-pie-red')
+  assert.equal(c('Mango Kulfi'), 'c-sw-ice-yellow')
+  assert.equal(c('Fluffy Pancakes'), 'c-sw-pancakes-yellow')
+  assert.equal(c('Hot Chocolate'), 'c-sw-mug-brown')
+  assert.equal(c('Masala Chai'), 'c-sw-cup-yellow')
+  assert.equal(c('Cappuccino'), 'c-sw-cup-brown')
+  assert.equal(c('Strawberry Milkshake'), 'c-sw-shake-red')
+  assert.equal(c('Watermelon Juice'), 'c-sw-juice-red')
+  assert.equal(c('Mango Lassi'), 'd-lassi')
+  assert.equal(c('Thai Fish Cakes', { form: 'fried_snack', main: 'fish', colour: 'yellow' }), 'd-fritters') // not a cake
+  assert.equal(c('Chicken Pot Pie'), 'c-plate-dry-chicken')
+  assert.equal(c('Grandma Special', { form: 'cake', main: 'none', colour: 'green' }), 'c-sw-cake-green') // by what the reader saw
+  assert.equal(c('Morning Warmer', { form: 'hot_chocolate', main: 'none', colour: 'brown' }), 'c-sw-mug-brown')
+  assert.match(coverSymbol('c-sw-mug-brown'), /M100 46C92/) // steam
+  assert.doesNotMatch(coverSymbol('c-sw-cake-white'), /M100 46C92/)
+  assert.doesNotMatch(coverSymbol('c-sw-shake-red'), /M100 46C92/)
+  assert.equal(coverSymbol('c-sw-cake-purple'), null)
+})

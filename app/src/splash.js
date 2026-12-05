@@ -83,6 +83,7 @@ function frame(ts){
     gp.style.strokeDasharray='1 2';gp.style.strokeDashoffset=1-p2;gp.style.strokeOpacity=p>.004?1:0;
     gp.style.fillOpacity=seg(t,T.title+1.4+i*.3,T.title+2.0+i*.3)});
   if(t>T.title+3.35&&!sp.fired.bell){sp.fired.bell=1;sound.play('bell')}
+  if(sp.paint)sp.paint();
   if(sp.fixed!=null)return;
   if(t>T.end&&!sp.done){endSplash();return}
   sp.raf=requestAnimationFrame(frame);
@@ -93,6 +94,36 @@ function playSplash(rebuild=true){
   $('#flameG').setAttribute('opacity',0);$('#panG').setAttribute('opacity',0);$('#plateG').setAttribute('opacity',0);
   sp.fixed=null;const m=location.hash.match(/^#t=([\d.]+)/);if(m){sp.fixed=parseFloat(m[1]);frame(0);return}
   sp.start=performance.now()+120;sp.raf=requestAnimationFrame(frame);
+}
+// iPhone's WebKit cannot move parts of an SVG on the graphics chip: every frame it repainted the whole screen-sized
+// drawing on the CPU (~16 fps). So once the drawings are baked pictures the SVG stays hidden and only keeps the
+// positions; each frame is painted onto one canvas from those pictures, which WebKit draws on the GPU.
+async function canvasSplash(){
+  const svg=$('#sp');if(svg.querySelector('use:not(#title use)'))return false // a drawing failed to bake: keep the SVG
+  const els=[...svg.querySelectorAll('image,#floorSh ellipse,#steamG path,#title .gl')];
+  const imgs=new Map();
+  try{await Promise.all(els.filter(e=>e.tagName==='image').map(e=>{const u=e.getAttribute('href');if(imgs.has(u))return imgs.get(u).p;const i=new Image();i.src=u;const p=i.decode().then(()=>i);imgs.set(u,{i,p});return p}))}catch{return false}
+  const ups=(e)=>{const a=[];for(let n=e;n&&n!==svg;n=n.parentNode)if(n.hasAttribute&&n.hasAttribute('opacity'))a.push(n);return a};
+  const items=els.map(e=>({e,kind:e.tagName==='image'?'img':e.tagName==='ellipse'?'sh':e.classList.contains('gl')?'gl':'steam',ups:ups(e),
+    img:e.tagName==='image'?imgs.get(e.getAttribute('href')).i:null,path:e.tagName==='path'?new Path2D(e.getAttribute('d')):null,len:e.classList.contains('gl')?e.getTotalLength():0}));
+  const cv=document.createElement('canvas');cv.id='spc';$('#splash').appendChild(cv);const ctx=cv.getContext('2d');
+  let dpr=1,W=0,H=0;const size=()=>{dpr=Math.min(3,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)};size();addEventListener('resize',size);
+  // the title's crayon grain: a fixed speckle rubbed out of the letters (the live filter is what was slow)
+  const nz=document.createElement('canvas');nz.width=nz.height=96;const nc=nz.getContext('2d'),nd=nc.createImageData(96,96);
+  for(let i=0;i<nd.data.length;i+=4){const r=Math.random();nd.data[i+3]=r<.15?140+r*600:0}nc.putImageData(nd,0,0);const grain=ctx.createPattern(nz,'repeat');
+  svg.style.visibility='hidden';
+  sp.paint=()=>{ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
+    for(const it of items){const e=it.e;let op=1;for(const u of it.ups)op*=+u.getAttribute('opacity');if(it.kind!=='gl'&&!(op>0.001))continue;
+      const m=e.getCTM();if(!m)continue;ctx.setTransform(m.a*dpr,m.b*dpr,m.c*dpr,m.d*dpr,m.e*dpr,m.f*dpr);
+      if(it.kind==='img'){ctx.globalAlpha=op;ctx.drawImage(it.img,+e.getAttribute('x'),+e.getAttribute('y'),+e.getAttribute('width'),+e.getAttribute('height'))}
+      else if(it.kind==='sh'){ctx.globalAlpha=op;ctx.fillStyle='#17130f';ctx.beginPath();ctx.ellipse(+e.getAttribute('cx'),+e.getAttribute('cy'),+e.getAttribute('rx'),+e.getAttribute('ry'),0,0,7);ctx.fill()}
+      else if(it.kind==='steam'){ctx.globalAlpha=op;ctx.strokeStyle='#aaa299';ctx.lineWidth=5.5;ctx.lineCap='round';ctx.setLineDash([]);ctx.stroke(it.path)}
+      else{const so=+(e.style.strokeOpacity||0),fo=+(e.style.fillOpacity||0);ctx.fillStyle=ctx.strokeStyle='#1d1b1a';
+        if(fo>0.001){ctx.globalAlpha=fo;ctx.fill(it.path)}
+        if(so>0.001){ctx.globalAlpha=so;ctx.lineWidth=26;ctx.lineJoin=ctx.lineCap='round';ctx.setLineDash([it.len,it.len*2]);ctx.lineDashOffset=(+e.style.strokeDashoffset||0)*it.len;ctx.stroke(it.path)}}}
+    const tb=$('#title').getBoundingClientRect();if(tb.width){ctx.setTransform(dpr/2,0,0,dpr/2,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='destination-out';ctx.fillStyle=grain;ctx.fillRect((tb.left-20)*2,(tb.top-20)*2,(tb.width+40)*2,(tb.height+40)*2);ctx.globalCompositeOperation='source-over'}
+    ctx.globalAlpha=1};
+  return true
 }
 function endSplash(){if(sp.done)return;sp.done=true;cancelAnimationFrame(sp.raf);document.documentElement.classList.remove('splashing');$('#splash').classList.add('out');setTimeout(()=>{$('#splash').remove()},500);sp.onDone&&sp.onDone()}
 
@@ -105,6 +136,6 @@ export function runSplash() {
     sp.onDone = resolve
     buildSplash()
     // drawings baked into pictures first (bake.js), so the ~7 s of motion only moves pictures
-    Promise.all([Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 500))]).then(() => sound.ready()), bakeSplash($('#sp'))]).then(() => playSplash(false))
+    Promise.all([Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 500))]).then(() => sound.ready()), bakeSplash($('#sp'), 3000).then(canvasSplash)]).then(() => playSplash(false))
   })
 }
